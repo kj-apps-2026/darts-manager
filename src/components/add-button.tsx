@@ -9,8 +9,8 @@ import { useTheme } from '@/hooks/use-theme';
 /** 画面右下の「予定を追加」ボタン。date を渡すとその日で追加画面を開く */
 export function AddButton({ date }: { date?: string }) {
   const theme = useTheme();
-  // 下のタブに重ならないよう、タブの上端から少し上に置く
-  const bottom = useTabBarSpace() + Spacing.three;
+  // 下のタブに重ならないギリギリ（タブの上端から 4pt 上）に置く
+  const bottom = useTabBarSpace() + Spacing.one;
   return (
     <Pressable
       accessibilityLabel="予定を追加"

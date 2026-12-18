@@ -3,8 +3,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomTabInset } from '@/constants/theme';
 
-/** iPhone の下のタブ（浮いているバー）の、ホームバーより上の高さのめやす */
-const TAB_BAR_HEIGHT_IOS = 62;
+/**
+ * iPhone の下のタブ（浮いているバー）の上端が、ホームバーの領域（safe area）からどれだけ上にあるか。
+ * KJ さんの iPhone の画面写真で測った値（タブの上端は画面の下から 82pt、safe area は 34pt）。
+ */
+const TAB_BAR_HEIGHT_IOS = 48;
 
 /**
  * 画面の一番下から、下のタブの上端までの高さ。
