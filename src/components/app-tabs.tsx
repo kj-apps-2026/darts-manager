@@ -1,0 +1,34 @@
+import { NativeTabs } from 'expo-router/native-tabs';
+import { useColorScheme } from 'react-native';
+
+import { Colors } from '@/constants/theme';
+import { useEventStore } from '@/lib/event-store';
+import { useReviewItems } from '@/lib/review';
+
+export default function AppTabs() {
+  const scheme = useColorScheme();
+  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const { events } = useEventStore();
+  const reviewCount = useReviewItems(events).total;
+
+  return (
+    <NativeTabs
+      backgroundColor={colors.background}
+      indicatorColor={colors.backgroundElement}
+      labelStyle={{ selected: { color: colors.text } }}>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>今日</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} md="today" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="calendar">
+        <NativeTabs.Trigger.Label>予定表</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="review">
+        <NativeTabs.Trigger.Label>確認</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="checkmark.circle" md="task_alt" />
+        {reviewCount > 0 && <NativeTabs.Trigger.Badge>{String(reviewCount)}</NativeTabs.Trigger.Badge>}
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
