@@ -6,7 +6,7 @@ import { CATEGORY_IDS } from '../src/lib/nl-event.ts';
 export const ParsedEventSchema = z.object({
   title: z.string(),
   start_datetime: z.string(),
-  end_datetime: z.string(),
+  end_datetime: z.string().nullable(),
   location: z.string().nullable(),
   all_day: z.boolean(),
   category: z.enum(CATEGORY_IDS),

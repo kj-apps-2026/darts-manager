@@ -56,6 +56,18 @@ describe('toEventInput', () => {
     assert.equal(input.categoryId, 'work');
     assert.equal(input.status, 'planned');
   });
+  it('leaves the end empty (end = start) when no end was written', () => {
+    const { input, errors } = toEventInput({
+      title: '食事',
+      start_datetime: '2026-12-19T19:00:00+09:00',
+      end_datetime: null,
+      location: '横浜',
+      all_day: false,
+      category: 'play',
+    });
+    assert.deepEqual(errors, []);
+    assert.equal(input.end, input.start);
+  });
   it('keeps the calendar date for all-day events', () => {
     const { input } = toEventInput({
       title: '静岡大会',
@@ -97,6 +109,9 @@ describe('isParsedEvent', () => {
   it('checks the shape', () => {
     assert.ok(
       isParsedEvent({ title: 'a', start_datetime: 'b', end_datetime: 'c', location: null, all_day: false, category: 'work' }),
+    );
+    assert.ok(
+      isParsedEvent({ title: 'a', start_datetime: 'b', end_datetime: null, location: null, all_day: false, category: 'work' }),
     );
     assert.ok(!isParsedEvent({ title: 'a' }));
     assert.ok(!isParsedEvent(null));

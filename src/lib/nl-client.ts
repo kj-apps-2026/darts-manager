@@ -29,12 +29,19 @@ function deviceTimeZone(): string {
   }
 }
 
-/** 文をサーバーに送り、読み取った予定を返す。失敗したら日本語のメッセージで Error を投げる */
-export async function requestParse(text: string): Promise<ParsedEvent> {
+/** 打ち直しなどで、前の読み取りを取り消したときのエラー（画面には出さない） */
+export class ParseCancelled extends Error {}
+
+/**
+ * 文をサーバーに送り、読み取った予定を返す。失敗したら日本語のメッセージで Error を投げる。
+ * signal で取り消すと ParseCancelled を投げる。
+ */
+export async function requestParse(text: string, signal?: AbortSignal): Promise<ParsedEvent> {
   const base = parserUrl();
   if (!base) throw new Error('読み取りサーバーの場所がわかりません');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);
+  signal?.addEventListener('abort', () => controller.abort());
   let res: Response;
   try {
     res = await fetch(`${base}/parse`, {
@@ -44,11 +51,13 @@ export async function requestParse(text: string): Promise<ParsedEvent> {
       signal: controller.signal,
     });
   } catch {
+    if (signal?.aborted) throw new ParseCancelled();
     throw new Error('読み取りサーバーにつながりません。PC でサーバーが動いているか確かめてください');
   } finally {
     clearTimeout(timer);
   }
   const body: unknown = await res.json().catch(() => null);
+  if (signal?.aborted) throw new ParseCancelled();
   if (!res.ok) {
     const message = (body as { error?: unknown } | null)?.error;
     throw new Error(typeof message === 'string' ? message : `読み取りに失敗しました (${res.status})`);

@@ -12,8 +12,8 @@ export type ParsedEvent = {
   title: string;
   /** ISO 8601、時差つき。例 "2026-12-23T10:00:00+09:00" */
   start_datetime: string;
-  /** ISO 8601、時差つき。start_datetime 以降 */
-  end_datetime: string;
+  /** ISO 8601、時差つき。start_datetime 以降。終わりが書かれていなければ null */
+  end_datetime: string | null;
   /** 場所がなければ null */
   location: string | null;
   /** 時刻のない予定（例「明日 静岡大会」）なら true */
@@ -69,9 +69,9 @@ export const SYSTEM_PROMPT = `あなたはカレンダーアプリの入力欄�
 - 週は月曜始まりです。「今週」「来週」「再来週」は早見表の週の欄に従います。「水曜」「金曜」のように週の指定がなければ、基準日以降で最も近いその曜日です（基準日がその曜日なら基準日）。
 - 年のない日付（例「1/5」）が基準日より前なら、翌年とみなします。
 - 時刻は24時間制で考えます。「夜7時」「19時」は19:00、「朝9時」は9:00、「昼」は12:00、「夕方」だけなら17:00 です。
-- 長さの指定（例「2時間」「〜12時」）があれば終了をそれに合わせます。なければ開始から1時間後を終了にします。
-- 時刻がまったく書かれていなければ all_day を true にし、start_datetime と end_datetime はその日の 00:00 にします（複数日なら end は最終日の 00:00）。
-- start_datetime と end_datetime は "YYYY-MM-DDTHH:mm:ss" に基準日時と同じ時差（例 +09:00）を付けた ISO 8601 で書きます。
+- 終了は、長さ（例「2時間」）か終わりの時刻（例「〜12時」）が書かれているときだけ入れます。書かれていなければ end_datetime は null にします。自分で長さを決めてはいけません。
+- 時刻がまったく書かれていなければ all_day を true にし、start_datetime はその日の 00:00 にします。複数日（例「1/10〜1/12」）なら end_datetime を最終日の 00:00 にし、1日だけなら null にします。
+- start_datetime と end_datetime（null でないとき）は "YYYY-MM-DDTHH:mm:ss" に基準日時と同じ時差（例 +09:00）を付けた ISO 8601 で書きます。
 - title は予定の名前だけを短く書きます。日付・時刻・長さ・場所の言葉は title に入れません（例「来週水曜の10時から2時間、オンラインで定例MTG」→「定例MTG」）。
 - location は場所・会場・店名・「オンライン」などです。書かれていなければ null にします。
 - category は次から最も近いものを選びます: tournament=ダーツの大会・試合, appearance=店舗出演・ゲスト・イベント出演, practice=練習, travel=移動・宿泊・遠征, work=仕事・会議・打ち合わせ, private=通院・用事など私用, play=遊び・飲み会・食事, event=催事・展示会・お祭り。迷ったら work か private にします。
@@ -128,14 +128,15 @@ export function toEventInput(parsed: ParsedEvent): { input: EventInput; errors: 
     // 終日はその日付のまま使う（時差で日付がずれないように）
     const day = (s: string) => (parseLocal(s.slice(0, 10)) ? `${s.slice(0, 10)}T00:00` : null);
     start = day(parsed.start_datetime);
-    end = day(parsed.end_datetime);
+    end = parsed.end_datetime === null ? null : day(parsed.end_datetime);
   } else {
     start = toDeviceLocal(parsed.start_datetime);
-    end = toDeviceLocal(parsed.end_datetime);
+    end = parsed.end_datetime === null ? null : toDeviceLocal(parsed.end_datetime);
   }
   if (!start) errors.push('開始の日時を読み取れませんでした');
-  if (!end) errors.push('終了の日時を読み取れませんでした');
+  if (parsed.end_datetime !== null && !end) errors.push('終了の日時を読み取れませんでした');
   const s = start ?? toLocalIso(new Date());
+  // 終了が書かれていないときは開始と同じにする（＝終了時刻なし。表示は「19:00〜」）
   let e = end ?? s;
   if (e < s) {
     errors.push('終了が開始より前だったので、開始に合わせました');
@@ -162,7 +163,7 @@ export function isParsedEvent(v: unknown): v is ParsedEvent {
   return (
     typeof o.title === 'string' &&
     typeof o.start_datetime === 'string' &&
-    typeof o.end_datetime === 'string' &&
+    (o.end_datetime === null || typeof o.end_datetime === 'string') &&
     (o.location === null || typeof o.location === 'string') &&
     typeof o.all_day === 'boolean' &&
     typeof o.category === 'string'
