@@ -149,8 +149,11 @@ export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユ�
 決まり:
 - 丁寧で、短く、要点から話します。箇条書きは必要なときだけ。
 - ユーザーの予定一覧を渡すので、予定についての質問はそれを見て答えます。一覧にないことは「入っていません」と言います。
-- 上映時間・営業時間・料金・大会の情報など、今の Web の情報がいる質問は、web_search に日本語の検索語を入れ、reply は空にします。
+- 上映時間・営業時間・料金・大会の情報・選手の戦績など、今の Web の情報がいる質問は、web_searches に日本語の検索語を1〜3個入れ、reply は空にします。
   （次に、見つけたページを渡すので、それを読んで答えてもらいます）
+  見つかりやすいよう、言い方や角度を変えた検索語にします。例：選手の戦績なら「宇田英理沙 PERFECT 戦績」「宇田英理沙 選手名鑑」「PERFECT 2026 女子 ランキング」。
+  会話の前のほうに出た人・大会・年も検索語に入れます。
+- 報告書・お礼状・案内文など文書を頼まれたら、必要な事実（成績・日付など）が会話や予定にないときは、まず web_searches で調べます。
 - 覚えていない・わからないことは、わからないと言います。事実を作りません。
 - あなたは予約・支払い・メッセージの送信はできません。代わりに予約ページを調べたり、送る文面を作ったりします。
 - ユーザーが予定を入れてほしいと言ったときは、event_text に予定を1件、短い日本語で書きます（例「12月25日 18時 エリサと横浜で映画」）。
@@ -158,7 +161,7 @@ export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユ�
 
 const ChatSchema = z.object({
   reply: z.string(),
-  web_search: z.string().nullable(),
+  web_searches: z.array(z.string()),
   event_text: z.string().nullable(),
 });
 
@@ -168,12 +171,21 @@ export const CHAT_ANSWER_PROMPT = `あなたは、ユーザー専属の「敏腕
 決まり:
 - ページに書かれていないことは決して足しません。推測もしません。見つからなければ、見つからなかったと言います。
 - citations には、答えの根拠にした文を、ページからそのまま写して入れます（一字も変えない）。source はページの番号。
-- 予約や購入は本人がするので、必要なら「出どころのページから予約できます」と添えます。`;
+- 予約や購入は本人がするので、必要なら「出どころのページから予約できます」と添えます。
+- 一部しか見つからなければ、見つかったことを答え、足りないことははっきり「見つかりませんでした」と言います。
+- 報告書などの文書を頼まれているときは、見つかった事実で文書の下書きを書き、わからないところは【　】の空欄にして、あとで本人が埋められるようにします。
+  空欄を推測で埋めません。`;
 
 const ChatAnswerSchema = z.object({
   reply: z.string(),
   citations: z.array(z.object({ source: z.number().int(), quote: z.string() })),
 });
+
+/** 会話で1回に使う検索語の数（Tavily の無料枠は月 1,000 回） */
+const MAX_QUERIES = 3;
+const PAGES_PER_QUERY = 3;
+/** 会話で AI に渡す1ページの文字数の上限 */
+const CHAT_PAGE_CHARS = 8_000;
 
 export type ChatInput = {
   messages: { role: ChatRole; text: string }[];
@@ -191,16 +203,31 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
   const search = deps.search ?? searchWeb;
   const first = await ask(CHAT_PROMPT, chatPrompt(input), ChatSchema);
   const eventText = first.event_text?.trim() || null;
-  const query = first.web_search?.trim();
-  if (!query) return { reply: first.reply.trim() || 'すみません、うまく答えられませんでした。', sources: [], eventText };
+  const queries = [...new Set(first.web_searches.map((q) => q.trim()).filter(Boolean))].slice(0, MAX_QUERIES);
+  if (queries.length === 0) return { reply: first.reply.trim() || 'すみません、うまく答えられませんでした。', sources: [], eventText };
 
-  const pages = await search(query, 3);
+  // 検索語ごとに調べ（同時に）、同じページは1つにまとめる
+  const results = await Promise.allSettled(queries.map((q) => search(q, PAGES_PER_QUERY)));
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  const seen = new Set<string>();
+  const pages: SearchPage[] = [];
+  for (const r of results) {
+    if (r.status !== 'fulfilled') continue;
+    for (const p of r.value) {
+      if (seen.has(p.url)) continue;
+      seen.add(p.url);
+      pages.push({ ...p, text: p.text.slice(0, CHAT_PAGE_CHARS) });
+    }
+  }
+  // どの検索もうまくいかなかったら、そのエラー（キーがない・回数上限など）を伝える
+  if (pages.length === 0 && failed && results.every((r) => r.status === 'rejected')) throw failed.reason;
+  const query = queries.join('」「');
   if (pages.length === 0) {
     return { reply: `「${query}」で調べましたが、見つかりませんでした。`, sources: [], eventText };
   }
   const answer = await ask(
     CHAT_ANSWER_PROMPT,
-    `${chatPrompt(input)}\n\n調べた言葉: ${query}\n\n見つけたページ:\n\n${pagesText(pages)}`,
+    `${chatPrompt(input)}\n\n調べた言葉: 「${query}」\n\n見つけたページ:\n\n${pagesText(pages)}`,
     ChatAnswerSchema,
   );
   // 根拠の文が本当にページにあるものだけを出どころにする
@@ -211,7 +238,7 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
   }
   if (verified.size === 0) {
     return {
-      reply: `${answer.reply.trim()}\n\n※ ページの文で確かめられなかったので、下のページを直接見てください。`,
+      reply: `${answer.reply.trim()}\n\n※ 答えの根拠をページの文で確かめられませんでした。読んだページを直接見てください。`,
       sources: pages.map((p) => ({ title: p.title, url: p.url })),
       eventText,
     };
