@@ -64,9 +64,10 @@ const server = createServer(async (req, res) => {
   } catch (error) {
     if (error instanceof ParseError) return send(res, 422, { error: error.message });
     if (error instanceof ProviderError) {
-      console.error(`[parse] ${error.message}（server/.env を確認してください）`);
+      console.error(`[parse] ${error.message}${error.status === 500 ? '（server/.env を確認してください）' : ''}`);
       if (error.status === 429) return send(res, 429, { error: 'AI の利用回数の上限です。少し待ってください' });
       if (error.status === 500) return send(res, 500, { error: 'サーバーの AI の設定に問題があります' });
+      if (error.status === 503) return send(res, 503, { error: 'AI が混み合っています。もう一度打ち直すか、少し待ってください' });
       return send(res, 502, { error: 'AI からの返事に失敗しました' });
     }
     console.error('[parse]', error);

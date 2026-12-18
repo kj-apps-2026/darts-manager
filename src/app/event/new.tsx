@@ -88,11 +88,11 @@ export default function NewEventScreen() {
         <EventPreview parse={parse} />
 
         <Pressable
-          onPress={() => setFormInitial('input' in parse && parse.input ? parse.input : defaultInput(day))}
+          onPress={() => setFormInitial(parse.state === 'done' ? parse.input : defaultInput(day))}
           accessibilityRole="button"
           style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
           <ThemedText type="small" style={{ color: theme.accent }}>
-            {'input' in parse && parse.input ? '詳しく編集' : 'フォームで入力'}
+            {parse.state === 'done' ? '詳しく編集' : 'フォームで入力'}
           </ThemedText>
         </Pressable>
       </ScrollView>

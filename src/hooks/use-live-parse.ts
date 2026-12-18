@@ -5,41 +5,36 @@ import { toEventInput } from '@/lib/nl-event';
 import type { EventInput } from '@/lib/types';
 
 /** 打つのが止まってから読み取りを始めるまでの待ち時間（ミリ秒）。短すぎると AI の回数を使いすぎる */
-const PAUSE_MS = 800;
+const PAUSE_MS = 1000;
 
 export type LiveParse =
   | { state: 'empty' }
-  | { state: 'loading'; input: EventInput | null }
+  | { state: 'loading' }
   | { state: 'done'; input: EventInput; warnings: string[] }
-  | { state: 'error'; message: string; input: EventInput | null };
+  | { state: 'error'; message: string };
+
+type Finished = Extract<LiveParse, { state: 'done' | 'error' }>;
 
 /**
  * 文字を打つたびに、少し止まったところで AI に読み取らせる。
- * 新しく打ったら前の読み取りは取り消すので、古い結果で上書きされることはない。
+ * 新しく打ったら前の読み取りは取り消し、結果はどの文の結果かを覚えておくので、
+ * 打った文と違う（古い）結果が出ることはない。
  */
 export function useLiveParse(text: string): LiveParse {
-  const [result, setResult] = useState<LiveParse>({ state: 'empty' });
   const trimmed = text.trim();
+  const [finished, setFinished] = useState<{ text: string; result: Finished } | null>(null);
 
   useEffect(() => {
-    if (!trimmed) {
-      setResult({ state: 'empty' });
-      return;
-    }
-    // 読み取り中も、前の結果は薄く表示したままにする
-    setResult((r) => ({ state: 'loading', input: 'input' in r ? r.input : null }));
+    if (!trimmed) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const { input, errors } = toEventInput(await requestParse(trimmed, controller.signal));
-        setResult({ state: 'done', input, warnings: errors });
+        setFinished({ text: trimmed, result: { state: 'done', input, warnings: errors } });
       } catch (e) {
         if (e instanceof ParseCancelled || controller.signal.aborted) return;
-        setResult((r) => ({
-          state: 'error',
-          message: e instanceof Error ? e.message : '読み取りに失敗しました',
-          input: 'input' in r ? r.input : null,
-        }));
+        const message = e instanceof Error ? e.message : '読み取りに失敗しました';
+        setFinished({ text: trimmed, result: { state: 'error', message } });
       }
     }, PAUSE_MS);
     return () => {
@@ -48,5 +43,7 @@ export function useLiveParse(text: string): LiveParse {
     };
   }, [trimmed]);
 
-  return result;
+  if (!trimmed) return { state: 'empty' };
+  if (finished?.text !== trimmed) return { state: 'loading' };
+  return finished.result;
 }

@@ -21,7 +21,7 @@ export function EventPreview({ parse }: { parse: LiveParse }) {
     );
   }
 
-  const input = 'input' in parse ? parse.input : null;
+  const input = parse.state === 'done' ? parse.input : null;
   const loading = parse.state === 'loading';
   const start = input ? parseLocal(input.start) : null;
   const category = input ? getCategory(input.categoryId) : null;
