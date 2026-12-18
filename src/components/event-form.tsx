@@ -8,9 +8,10 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Categories, StatusLabels } from '@/lib/categories';
-import { isValidTime, parseLocal, shiftEnd, toLocalIso } from '@/lib/date';
+import { isValidTime, parseLocal, shiftEnd, toDateKey, toLocalIso } from '@/lib/date';
+import { newDeadline } from '@/lib/deadlines';
 import { validateEvent } from '@/lib/events';
-import type { CalendarEvent, EventInput, EventStatus } from '@/lib/types';
+import type { CalendarEvent, Deadline, EventInput, EventStatus } from '@/lib/types';
 
 const STATUSES: EventStatus[] = ['candidate', 'planned', 'done'];
 
@@ -39,6 +40,7 @@ type FormState = {
   endTime: string;
   location: string;
   memo: string;
+  deadlines: Deadline[];
 };
 
 function toForm(input: EventInput | CalendarEvent): FormState {
@@ -56,6 +58,7 @@ function toForm(input: EventInput | CalendarEvent): FormState {
     endTime,
     location: input.location ?? '',
     memo: input.memo ?? '',
+    deadlines: input.deadlines ?? [],
   };
 }
 
@@ -71,6 +74,7 @@ function fromForm(f: FormState): EventInput {
     end: f.hasEnd ? `${f.endDate.trim()}T${time(f.endTime)}` : f.allDay ? `${f.startDate.trim()}T00:00` : start,
     location: f.location.trim() || undefined,
     memo: f.memo.trim() || undefined,
+    deadlines: f.deadlines.length ? f.deadlines.map((d) => ({ ...d, label: d.label.trim() || '締切' })) : undefined,
   };
 }
 
@@ -116,6 +120,13 @@ export function EventForm({
       return { ...f, hasEnd: true, endDate, endTime };
     });
 
+  const setDeadline = (id: string, patch: Partial<Deadline>) =>
+    setForm((f) => ({ ...f, deadlines: f.deadlines.map((d) => (d.id === id ? { ...d, ...patch } : d)) }));
+  const removeDeadline = (id: string) =>
+    setForm((f) => ({ ...f, deadlines: f.deadlines.filter((d) => d.id !== id) }));
+  const addDeadline = () =>
+    setForm((f) => ({ ...f, deadlines: [...f.deadlines, newDeadline(toDateKey(new Date()))] }));
+
   const submit = () => {
     const input = fromForm(form);
     const problems = validateEvent(input);
@@ -123,6 +134,7 @@ export function EventForm({
       if (!isValidTime(form.startTime)) problems.push('開始の時刻が正しくありません');
       if (form.hasEnd && !isValidTime(form.endTime)) problems.push('終了の時刻が正しくありません');
     }
+    if (form.deadlines.some((d) => !parseLocal(d.date))) problems.push('締切の日付が正しくありません');
     setErrors(problems);
     if (problems.length === 0) onSubmit(input);
   };
@@ -228,6 +240,68 @@ export function EventForm({
           style={inputStyle}
         />
 
+        <Label>締切（申込・エントリー・支払いなど）</Label>
+        {form.deadlines.map((d) => (
+          <View key={d.id} style={[styles.deadline, { backgroundColor: theme.backgroundElement }]}>
+            <View style={styles.deadlineHead}>
+              <TextInput
+                value={d.label}
+                onChangeText={(v) => setDeadline(d.id, { label: v })}
+                placeholder="申込締切"
+                placeholderTextColor={theme.textSecondary}
+                style={[styles.deadlineLabel, { color: theme.text }]}
+                accessibilityLabel="締切の名前"
+              />
+              <Pressable onPress={() => removeDeadline(d.id)} accessibilityRole="button" hitSlop={8}>
+                <ThemedText type="small" style={{ color: theme.sunday }}>
+                  消す
+                </ThemedText>
+              </Pressable>
+            </View>
+            <View style={styles.dateRow}>
+              <View style={styles.date}>
+                <DateField
+                  mode="date"
+                  value={d.date}
+                  onChange={(v) => setDeadline(d.id, { date: v })}
+                  accessibilityLabel="締切の日付"
+                />
+              </View>
+              <View style={styles.time}>
+                {d.time ? (
+                  <DateField
+                    mode="time"
+                    value={d.time}
+                    onChange={(v) => setDeadline(d.id, { time: v })}
+                    accessibilityLabel="締切の時刻"
+                  />
+                ) : (
+                  <Pressable
+                    onPress={() => setDeadline(d.id, { time: '18:00' })}
+                    accessibilityRole="button"
+                    style={styles.timeButton}>
+                    <ThemedText type="small" style={{ color: theme.accent }}>
+                      時刻を入れる
+                    </ThemedText>
+                  </Pressable>
+                )}
+              </View>
+            </View>
+            <View style={styles.switchRow}>
+              <ThemedText type="small">済んだ（お知らせを止める）</ThemedText>
+              <Switch
+                value={!!d.doneAt}
+                onValueChange={(v) => setDeadline(d.id, { doneAt: v ? new Date().toISOString() : undefined })}
+              />
+            </View>
+          </View>
+        ))}
+        <Pressable onPress={addDeadline} accessibilityRole="button" style={({ pressed }) => [pressed && { opacity: 0.6 }]}>
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            ＋ 締切を足す
+          </ThemedText>
+        </Pressable>
+
         <Label>メモ</Label>
         <TextInput
           value={form.memo}
@@ -301,6 +375,10 @@ const styles = StyleSheet.create({
   dateRow: { flexDirection: 'row', gap: Spacing.two },
   date: { flex: 3, minWidth: 0 },
   time: { flex: 2, minWidth: 0 },
+  deadline: { borderRadius: Spacing.two, padding: Spacing.two, gap: Spacing.two },
+  deadlineHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  deadlineLabel: { flex: 1, fontSize: 16, paddingVertical: Spacing.one },
+  timeButton: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   memo: { minHeight: 96, textAlignVertical: 'top' },
   errors: { gap: Spacing.half },
   submit: { marginTop: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },

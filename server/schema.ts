@@ -10,6 +10,13 @@ export const ParsedEventSchema = z.object({
   location: z.string().nullable(),
   all_day: z.boolean(),
   category: z.enum(CATEGORY_IDS),
+  deadlines: z.array(
+    z.object({
+      label: z.string(),
+      date: z.string(),
+      time: z.string().nullable(),
+    }),
+  ),
 });
 
 /** 読み取りが失敗したとき、アプリに見せてよい理由つきのエラー */

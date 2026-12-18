@@ -105,6 +105,44 @@ describe('toEventInput', () => {
   });
 });
 
+describe('toEventInput deadlines', () => {
+  const base = {
+    title: '静岡大会',
+    start_datetime: '2027-01-10T00:00:00+09:00',
+    end_datetime: null,
+    location: null,
+    all_day: true,
+    category: 'tournament' as const,
+  };
+  it('keeps written deadlines with their time', () => {
+    const { input, errors } = toEventInput({
+      ...base,
+      deadlines: [
+        { label: '申込締切', date: '2026-12-25', time: null },
+        { label: '分担金の支払い', date: '2026-12-28', time: '18:00' },
+      ],
+    });
+    assert.deepEqual(errors, []);
+    assert.equal(input.deadlines?.length, 2);
+    assert.deepEqual(
+      input.deadlines?.map((d) => [d.label, d.date, d.time]),
+      [
+        ['申込締切', '2026-12-25', undefined],
+        ['分担金の支払い', '2026-12-28', '18:00'],
+      ],
+    );
+  });
+  it('adds no deadlines when none were written (and accepts old servers)', () => {
+    assert.equal(toEventInput({ ...base, deadlines: [] }).input.deadlines, undefined);
+    assert.equal(toEventInput(base).input.deadlines, undefined);
+  });
+  it('reports an unreadable deadline date and drops it', () => {
+    const { input, errors } = toEventInput({ ...base, deadlines: [{ label: '申込締切', date: '来週', time: null }] });
+    assert.equal(input.deadlines, undefined);
+    assert.ok(errors.includes('締切の日付を読み取れませんでした'));
+  });
+});
+
 describe('isParsedEvent', () => {
   it('checks the shape', () => {
     assert.ok(

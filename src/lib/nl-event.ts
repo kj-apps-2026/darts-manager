@@ -4,8 +4,19 @@
  * 外部ライブラリを使わないので、node:test でそのまま試せる。
  */
 import { Categories } from './categories';
-import { parseLocal, toLocalIso } from './date';
-import type { CategoryId, EventInput } from './types';
+import { isValidTime, parseLocal, toLocalIso } from './date';
+import { newDeadline } from './deadlines';
+import type { CategoryId, Deadline, EventInput } from './types';
+
+/** AI が返す締切の形 */
+export type ParsedDeadline = {
+  /** 何の締切か。例「申込締切」「エントリー締切」「分担金の支払い」 */
+  label: string;
+  /** "YYYY-MM-DD" */
+  date: string;
+  /** "HH:mm"。書かれていなければ null */
+  time: string | null;
+};
 
 /** AI が返す形。キー名は KJ さんの指定どおり（snake_case）。 */
 export type ParsedEvent = {
@@ -20,6 +31,8 @@ export type ParsedEvent = {
   all_day: boolean;
   /** 予定の種類の推測 */
   category: CategoryId;
+  /** 文に書かれた締切。なければ空の配列（締切に対応する前のサーバーは返さない） */
+  deadlines?: ParsedDeadline[];
 };
 
 export const CATEGORY_IDS = Categories.map((c) => c.id) as [CategoryId, ...CategoryId[]];
@@ -75,6 +88,7 @@ export const SYSTEM_PROMPT = `あなたはカレンダーアプリの入力欄�
 - title は予定の名前を短く書きます。日付・時刻・長さ・場所の言葉は title に入れません（例「来週水曜の10時から2時間、オンラインで定例MTG」→「定例MTG」）。一緒にいる人の名前は title に残します（例「明日19時からエリサとこはくと横浜で食事」→「エリサとこはくと食事」）。title には入力にない言葉を足しません。
 - location は場所・会場・店名・「オンライン」などです。書かれていなければ null にします。
 - category は次から最も近いものを選びます: tournament=ダーツの大会・試合, appearance=店舗出演・ゲスト・イベント出演, practice=練習, travel=移動・宿泊・遠征, work=仕事・会議・打ち合わせ, private=通院・用事など私用, play=遊び・飲み会・食事, event=催事・展示会・お祭り。迷ったら work か private にします。
+- deadlines には、文に書かれた締切（申込・エントリー・応募・支払い・提出などの期限）だけを入れます。例「申込締切12/25」→ {"label":"申込締切","date":"2026-12-25","time":null}。「12/25 18時まで」なら time は "18:00" です。label は文の言葉を短く使い、締切という言葉がなければ「申込締切」のように補います。締切が書かれていなければ空の配列 [] にします。自分で締切を考えて足してはいけません。締切の日付は予定の日付ではないので、start_datetime には使いません。
 - 文が予定に見えなくても、できるだけ予定として読み取ります。`;
 
 /**
@@ -142,6 +156,16 @@ export function toEventInput(parsed: ParsedEvent): { input: EventInput; errors: 
     errors.push('終了が開始より前だったので、開始に合わせました');
     e = s;
   }
+  const deadlines: Deadline[] = [];
+  for (const d of parsed.deadlines ?? []) {
+    const date = d.date?.slice(0, 10) ?? '';
+    if (!parseLocal(date)) {
+      errors.push('締切の日付を読み取れませんでした');
+      continue;
+    }
+    const time = d.time && isValidTime(d.time) ? d.time : undefined;
+    deadlines.push(newDeadline(date, d.label?.trim() || '締切', time));
+  }
   return {
     input: {
       title: parsed.title.trim(),
@@ -151,6 +175,7 @@ export function toEventInput(parsed: ParsedEvent): { input: EventInput; errors: 
       start: s,
       end: e,
       location: parsed.location?.trim() || undefined,
+      ...(deadlines.length ? { deadlines } : {}),
     },
     errors,
   };
@@ -166,6 +191,14 @@ export function isParsedEvent(v: unknown): v is ParsedEvent {
     (o.end_datetime === null || typeof o.end_datetime === 'string') &&
     (o.location === null || typeof o.location === 'string') &&
     typeof o.all_day === 'boolean' &&
-    typeof o.category === 'string'
+    typeof o.category === 'string' &&
+    // 締切に対応する前のサーバーは deadlines を返さないので、なくてもよい
+    (o.deadlines === undefined || (Array.isArray(o.deadlines) && o.deadlines.every(isParsedDeadline)))
   );
+}
+
+function isParsedDeadline(v: unknown): v is ParsedDeadline {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.label === 'string' && typeof o.date === 'string' && (o.time === null || typeof o.time === 'string');
 }

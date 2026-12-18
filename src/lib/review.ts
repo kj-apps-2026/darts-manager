@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { parseLocal } from './date';
+import { getOpenDeadlines, type DeadlineItem } from './deadlines';
 import { compareEvents } from './events';
 import type { CalendarEvent } from './types';
 
@@ -35,4 +36,9 @@ export function getReviewItems(events: CalendarEvent[], now: Date): ReviewItems 
 
 export function useReviewItems(events: CalendarEvent[]): ReviewItems {
   return useMemo(() => getReviewItems(events, new Date()), [events]);
+}
+
+/** 「確認」画面に出す、まだ済んでいない締切 */
+export function useOpenDeadlines(events: CalendarEvent[]): DeadlineItem[] {
+  return useMemo(() => getOpenDeadlines(events, new Date()), [events]);
 }
