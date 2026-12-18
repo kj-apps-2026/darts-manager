@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, type ReactNode } from 'react';
 import { StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -107,7 +108,8 @@ export function TabSwipe({ tab, children }: { tab: TabName; children: ReactNode 
   return (
     <GestureDetector gesture={pan}>
       <Animated.View onLayout={onLayout} style={[styles.fill, animated]}>
-        {children}
+        {/* この画面の safe area（下のタブで隠れる範囲を含む）を読み直す。useTabBarSpace が使う */}
+        <SafeAreaProvider initialMetrics={initialWindowMetrics}>{children}</SafeAreaProvider>
       </Animated.View>
     </GestureDetector>
   );
