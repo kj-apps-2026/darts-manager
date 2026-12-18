@@ -145,12 +145,13 @@ export default function CalendarScreen() {
           <View
             style={[
               styles.dayPanel,
-              { borderTopColor: theme.border, height: DAY_PANEL_HEIGHT + tabSpace, paddingBottom: tabSpace },
+              { borderTopColor: theme.border, height: DAY_PANEL_HEIGHT + tabSpace },
             ]}>
             <ThemedText type="smallBold" themeColor="textSecondary" style={styles.dayTitle}>
               {formatDayLabel(selected)}
             </ThemedText>
-            <ScrollView contentContainerStyle={styles.dayList}>
+            {/* 予定はタブの裏まで使い、＋ボタンはその上に重ねる。最後の予定もタブの上までスクロールできるよう下を空ける */}
+            <ScrollView contentContainerStyle={[styles.dayList, { paddingBottom: tabSpace + Spacing.two }]}>
               {selectedEvents.length === 0 ? (
                 <EmptyNote>予定はありません。右下の＋から追加できます</EmptyNote>
               ) : (
@@ -183,5 +184,5 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, textAlign: 'center', fontSize: 12, paddingVertical: Spacing.one },
   dayPanel: { borderTopWidth: StyleSheet.hairlineWidth },
   dayTitle: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
-  dayList: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: 40, gap: Spacing.two },
+  dayList: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, gap: Spacing.two },
 });
