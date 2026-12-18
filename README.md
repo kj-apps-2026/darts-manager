@@ -1,5 +1,7 @@
 # A.R.I.E.S.（アリエス）
 
+Automated Routine & Intelligent Everyday Support
+
 プロダーツ選手のための、カレンダーに特化したスケジュール管理アプリです。
 大会・店舗出演・練習・移動といったダーツの予定と、仕事・プライベート・遊び・催事などの毎日の予定を一つの予定表で管理し、
 TimeTree や Google カレンダー、iPhone のカレンダーの上位互換を目指します。

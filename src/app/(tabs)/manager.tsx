@@ -95,7 +95,7 @@ export default function ManagerScreen() {
             <View>
               <ThemedText style={styles.title}>アリエス</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                A.R.I.E.S.（あなたのマネージャー）
+                A.R.I.E.S. — Automated Routine &amp; Intelligent Everyday Support
               </ThemedText>
             </View>
             {messages.length > 0 && (
