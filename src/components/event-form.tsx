@@ -131,7 +131,11 @@ export function EventForm({
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        // iPhone では見出し（ヘッダー）が透けて重なるので、その分だけ中身を下げる
+        contentInsetAdjustmentBehavior="automatic">
         <TextInput
           value={form.title}
           onChangeText={(v) => set('title', v)}
