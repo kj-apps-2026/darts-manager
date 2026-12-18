@@ -8,30 +8,38 @@
  * 広告・PR の表示には必ず「PR」と付ける。アリエスの会話・確認・入力画面・ウィジェットには枠を置かない。
  */
 
-/** アプリの中の広告枠。位置は TimeTree と同じ（KJ さん決定 2026-12-19） */
+/**
+ * アプリの中の広告枠（KJ さん決定 2026-12-19）。
+ * 形は、将来そのまま AdMob の広告に差し替えられるよう、AdMob の標準サイズに合わせる。
+ */
 export type AdSlotId =
-  /** 予定表の月の見出しのすぐ下のバナー（× で閉じられる） */
+  /** 予定表の月の見出しのすぐ下。AdMob「バナー」320×50（× で閉じられる） */
   | 'calendar-top'
-  /** 今日の画面のいちばん下の大きな枠（TimeTree の日付画面の下と同じ） */
+  /** 今日の画面のいちばん下。AdMob「大きいバナー」320×100 */
   | 'today-bottom'
-  /** 確認の画面のいちばん下の大きな枠（KJ さん追加 2026-12-19） */
+  /** 確認の画面のいちばん下。AdMob「レクタングル（中）」300×250（動画も流せる） */
   | 'review-bottom';
 
-/** 枠の形。banner = 細長い帯、large = 画像の大きな枠 */
-export type AdSize = 'banner' | 'large';
+/** 枠の形。AdMob の標準サイズの名前に合わせている */
+export type AdSize = 'banner' | 'largeBanner' | 'rectangle';
 
 export const AdSlotSizes: Record<AdSlotId, AdSize> = {
   'calendar-top': 'banner',
-  'today-bottom': 'large',
-  'review-bottom': 'large',
+  'today-bottom': 'largeBanner',
+  'review-bottom': 'rectangle',
 };
 
 /**
- * 枠の縦横比（横 ÷ 縦）。将来 AdMob に差し替えやすいよう、AdMob の標準サイズに合わせる。
- *   banner = AdMob「バナー」320×50（画像は 1280×200 で作る）
- *   large  = AdMob「レクタングル（中）」300×250（画像は 1200×1000、動画は 720×600）
+ * 枠の縦横比（横 ÷ 縦）。広告の画像・動画はこの比率で作る。
+ *   banner      = 320×50  （画像は 1280×200）
+ *   largeBanner = 320×100 （画像は 1280×400）
+ *   rectangle   = 300×250 （画像は 1200×1000、動画は 720×600）
  */
-export const AdImageRatio: Record<AdSize, number> = { banner: 320 / 50, large: 300 / 250 };
+export const AdImageRatio: Record<AdSize, number> = {
+  banner: 320 / 50,
+  largeBanner: 320 / 100,
+  rectangle: 300 / 250,
+};
 
 export type HouseAd = {
   id: string;

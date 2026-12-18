@@ -37,7 +37,8 @@ export function AdSlot({ slot, seed = 0 }: { slot: AdSlotId; seed?: number }) {
       />
     );
   }
-  return <Large ad={ad} onPress={open} />;
+  if (AdSlotSizes[slot] === 'largeBanner') return <LargeBanner ad={ad} onPress={open} />;
+  return <Rectangle ad={ad} onPress={open} />;
 }
 
 function PrBadge() {
@@ -109,6 +110,23 @@ function Banner({ ad, onPress, onClose }: { ad: HouseAd; onPress: () => void; on
   );
 }
 
+/** 大きいバナー（320×100）。画像だけを角丸で出し、左下に PR を付ける */
+function LargeBanner({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
+  const image = HouseAdImages[ad.id]?.largeBanner;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={`PR ${ad.title}。${ad.body}`}
+      style={({ pressed }) => [styles.largeBanner, { aspectRatio: AdImageRatio.largeBanner }, pressed && styles.pressed]}>
+      {image ? <Image source={image} style={styles.fill} contentFit="cover" /> : <Placeholder ad={ad} />}
+      <View style={styles.bannerPr}>
+        <PrBadge />
+      </View>
+    </Pressable>
+  );
+}
+
 /** 広告の動画。音なしで自動再生し、くり返す（TimeTree の動画広告と同じ） */
 function AdVideo({ source }: { source: number }) {
   const player = useVideoPlayer(source, (p) => {
@@ -123,7 +141,7 @@ function AdVideo({ source }: { source: number }) {
   );
 }
 
-function Large({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
+function Rectangle({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
   const theme = useTheme();
   const images = HouseAdImages[ad.id];
   return (
@@ -144,9 +162,9 @@ function Large({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
       {images?.video ? (
         <AdVideo source={images.video} />
       ) : (
-        <View style={{ aspectRatio: AdImageRatio.large }}>
-          {images?.large ? (
-            <Image source={images.large} style={styles.fill} contentFit="cover" />
+        <View style={{ aspectRatio: AdImageRatio.rectangle }}>
+          {images?.rectangle ? (
+            <Image source={images.rectangle} style={styles.fill} contentFit="cover" />
           ) : (
             <Placeholder ad={ad} />
           )}
@@ -204,7 +222,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeText: { fontSize: 14, lineHeight: 16, fontWeight: 700 },
-  video: { aspectRatio: AdImageRatio.large, backgroundColor: '#000' },
+  video: { aspectRatio: AdImageRatio.rectangle, backgroundColor: '#000' },
+  largeBanner: { marginTop: Spacing.four, borderRadius: Spacing.three, overflow: 'hidden' },
   large: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: Spacing.four, marginHorizontal: -Spacing.three },
   largeHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three },
   avatar: { width: 28, height: 28, borderRadius: 14 },

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { AdImageRatio, adsEnabled, HouseAds, pickHouseAd } from '../src/lib/ads';
+import { AdImageRatio, adsEnabled, AdSlotSizes, HouseAds, pickHouseAd } from '../src/lib/ads';
 
 describe('pickHouseAd', () => {
   it('rotates through the house ads and wraps around', () => {
@@ -20,9 +20,16 @@ describe('pickHouseAd', () => {
 });
 
 describe('AdImageRatio', () => {
-  it('matches the AdMob banner (320x50) and medium rectangle (300x250)', () => {
+  it('matches the AdMob banner, large banner and medium rectangle', () => {
     assert.equal(AdImageRatio.banner, 6.4);
-    assert.equal(AdImageRatio.large, 1.2);
+    assert.equal(AdImageRatio.largeBanner, 3.2);
+    assert.equal(AdImageRatio.rectangle, 1.2);
+  });
+});
+
+describe('AdSlotSizes', () => {
+  it('puts each AdMob size where KJ chose', () => {
+    assert.deepEqual(AdSlotSizes, { 'calendar-top': 'banner', 'today-bottom': 'largeBanner', 'review-bottom': 'rectangle' });
   });
 });
 
