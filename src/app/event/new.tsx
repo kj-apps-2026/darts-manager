@@ -1,11 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
+import { Pressable, StyleSheet, TextInput } from 'react-native';
 
 import { defaultInput, EventForm } from '@/components/event-form';
 import { EventPreview } from '@/components/event-preview';
 import { WebLookupCard } from '@/components/web-lookup-card';
 import { ThemedText } from '@/components/themed-text';
+import { KeyboardScrollView } from '@/components/keyboard-scroll-view';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useLiveParse } from '@/hooks/use-live-parse';
@@ -94,7 +95,7 @@ export default function NewEventScreen() {
           ),
         }}
       />
-      <ScrollView
+      <KeyboardScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         // iPhone では見出し（ヘッダー）が透けて重なるので、その分だけ中身を下げる
@@ -132,7 +133,7 @@ export default function NewEventScreen() {
             {parse.state === 'done' ? '詳しく編集' : 'フォームで入力'}
           </ThemedText>
         </Pressable>
-      </ScrollView>
+      </KeyboardScrollView>
     </ThemedView>
   );
 }

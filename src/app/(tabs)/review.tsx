@@ -23,7 +23,7 @@ export default function ReviewScreen() {
   };
 
   return (
-    <Screen title="確認" subtitle="もうすぐの締切、決まっていない予定、終わった予定">
+    <Screen tab="review" title="確認" subtitle="もうすぐの締切、決まっていない予定、終わった予定">
       <SectionTitle>もうすぐの締切（{deadlines.length}）</SectionTitle>
       {deadlines.length === 0 ? (
         <EmptyNote>2週間以内の締切はありません</EmptyNote>

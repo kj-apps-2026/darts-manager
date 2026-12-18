@@ -73,3 +73,10 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+/**
+ * 入力欄とキーボードの間に必ず空けるすき間（約 2.5 行分）。
+ * 入力欄をタップしてキーボードが出たら、欄の下端がキーボードよりこれだけ上に来るまで自動でスクロールする。
+ * アプリ全体の決まりなので、入力欄のある画面は KeyboardScrollView を使う。
+ */
+export const KeyboardClearance = 56;

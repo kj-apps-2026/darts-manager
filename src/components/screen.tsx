@@ -2,17 +2,24 @@ import type { ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { TabSwipe } from '@/components/tab-swipe';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import type { TabName } from '@/lib/tabs';
 
-/** タブの各画面の共通の枠。Web ではタブが上に重なるので、その分を空ける */
+/**
+ * タブの各画面の共通の枠。Web ではタブが上に重なるので、その分を空ける。
+ * 左右にはらうと隣のタブへ移る（tab にこの画面のタブ名を渡す）。
+ */
 export function Screen({
+  tab,
   title,
   subtitle,
   children,
   overlay,
 }: {
+  tab: TabName;
   title: string;
   subtitle?: string;
   children: ReactNode;
@@ -20,6 +27,7 @@ export function Screen({
 }) {
   return (
     <ThemedView style={styles.container}>
+      <TabSwipe tab={tab}>
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.header}>
@@ -34,6 +42,7 @@ export function Screen({
         </ScrollView>
         {overlay}
       </SafeAreaView>
+      </TabSwipe>
     </ThemedView>
   );
 }
