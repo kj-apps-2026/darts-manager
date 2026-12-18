@@ -57,7 +57,7 @@ export const HouseAds: readonly HouseAd[] = [
     id: 'dartrip',
     title: 'Dartrip',
     body: '勝負の日まで、遠征を整える。宿・移動・経費を仲間と共有',
-    url: 'https://dartrip.app',
+    url: 'https://dartrip.app/e/15',
     color: '#0F131B',
   },
 ];
