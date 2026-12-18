@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -108,8 +109,23 @@ function Banner({ ad, onPress, onClose }: { ad: HouseAd; onPress: () => void; on
   );
 }
 
+/** 広告の動画。音なしで自動再生し、くり返す（TimeTree の動画広告と同じ） */
+function AdVideo({ source }: { source: number }) {
+  const player = useVideoPlayer(source, (p) => {
+    p.muted = true;
+    p.loop = true;
+    p.play();
+  });
+  return (
+    <View style={styles.video} pointerEvents="none">
+      <VideoView player={player} style={styles.fill} contentFit="cover" nativeControls={false} />
+    </View>
+  );
+}
+
 function Large({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
   const theme = useTheme();
+  const images = HouseAdImages[ad.id];
   return (
     <Pressable
       onPress={onPress}
@@ -125,13 +141,17 @@ function Large({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
         <ThemedText type="smallBold">{ad.title}</ThemedText>
         <PrBadge />
       </View>
-      <View style={{ aspectRatio: AdImageRatio.large }}>
-        {HouseAdImages[ad.id]?.large ? (
-          <Image source={HouseAdImages[ad.id]?.large} style={styles.fill} contentFit="cover" />
-        ) : (
-          <Placeholder ad={ad} />
-        )}
-      </View>
+      {images?.video ? (
+        <AdVideo source={images.video} />
+      ) : (
+        <View style={{ aspectRatio: AdImageRatio.large }}>
+          {images?.large ? (
+            <Image source={images.large} style={styles.fill} contentFit="cover" />
+          ) : (
+            <Placeholder ad={ad} />
+          )}
+        </View>
+      )}
       <View style={styles.largeFoot}>
         <View style={styles.flex}>
           <ThemedText type="smallBold" numberOfLines={1}>
@@ -184,6 +204,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeText: { fontSize: 14, lineHeight: 16, fontWeight: 700 },
+  video: { aspectRatio: 1, backgroundColor: '#000' },
   large: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: Spacing.four, marginHorizontal: -Spacing.three },
   largeHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three },
   avatar: { width: 28, height: 28, borderRadius: 14 },
