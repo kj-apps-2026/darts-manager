@@ -6,6 +6,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { LiveParse } from '@/hooks/use-live-parse';
 import { getCategory } from '@/lib/categories';
 import { formatDayLabel, formatRange, parseLocal } from '@/lib/date';
+import { formatDeadlineDate } from '@/lib/deadlines';
 
 /** 文字入力の読み取り結果を、その場で見せるカード */
 export function EventPreview({ parse }: { parse: LiveParse }) {
@@ -43,6 +44,11 @@ export function EventPreview({ parse }: { parse: LiveParse }) {
                 {input.location}
               </ThemedText>
             ) : null}
+            {input.deadlines?.map((d) => (
+              <ThemedText key={d.id} type="small" style={{ color: theme.sunday }}>
+                {d.label} {formatDeadlineDate(d)}（お知らせします）
+              </ThemedText>
+            ))}
             <ThemedText type="small" style={{ color: category.color }}>
               {category.label}
             </ThemedText>

@@ -4,12 +4,14 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useDeadlineReminders } from '@/hooks/use-deadline-reminders';
 import { EventStoreProvider, useEventStore } from '@/lib/event-store';
 
 SplashScreen.preventAutoHideAsync();
 
 function HideSplashWhenLoaded() {
-  const { loaded } = useEventStore();
+  const { events, loaded } = useEventStore();
+  useDeadlineReminders(events, loaded);
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);

@@ -6,13 +6,16 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayLabel, parseLocal } from '@/lib/date';
+import { formatDaysLeft, formatDeadlineDate, setDeadlineDone } from '@/lib/deadlines';
 import { useEventStore } from '@/lib/event-store';
-import { useReviewItems } from '@/lib/review';
+import { useOpenDeadlines, useReviewItems } from '@/lib/review';
 import type { CalendarEvent } from '@/lib/types';
 
 export default function ReviewScreen() {
   const { events, updateEvent } = useEventStore();
   const { candidates, toConfirm } = useReviewItems(events);
+  const deadlines = useOpenDeadlines(events);
+  const theme = useTheme();
 
   const dayOf = (e: CalendarEvent) => {
     const d = parseLocal(e.start);
@@ -20,7 +23,29 @@ export default function ReviewScreen() {
   };
 
   return (
-    <Screen title="確認" subtitle="決まっていない予定と、終わった予定">
+    <Screen title="確認" subtitle="もうすぐの締切、決まっていない予定、終わった予定">
+      <SectionTitle>もうすぐの締切（{deadlines.length}）</SectionTitle>
+      {deadlines.length === 0 ? (
+        <EmptyNote>2週間以内の締切はありません</EmptyNote>
+      ) : (
+        deadlines.map(({ event, deadline, days }) => (
+          <View key={`${event.id}/${deadline.id}`} style={styles.item}>
+            <ThemedText type="smallBold" style={{ color: days <= 1 ? theme.sunday : theme.text }}>
+              {deadline.label} {formatDeadlineDate(deadline)}・{formatDaysLeft(days)}
+            </ThemedText>
+            <EventRow event={event} showDate={dayOf(event)} />
+            <ActionButton
+              label="済んだ"
+              onPress={() =>
+                updateEvent(event.id, {
+                  deadlines: setDeadlineDone(event.deadlines ?? [], deadline.id, true, new Date()),
+                })
+              }
+            />
+          </View>
+        ))
+      )}
+
       <SectionTitle>終わった予定（{toConfirm.length}）</SectionTitle>
       {toConfirm.length === 0 ? (
         <EmptyNote>確認する予定はありません</EmptyNote>

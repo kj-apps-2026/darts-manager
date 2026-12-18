@@ -20,16 +20,22 @@ let useThinkingLevel = true;
 /**
  * Gemini を呼ぶ。無料枠では「混み合っています」(503) がときどき返るので、少し待って2回までやり直す。
  */
-async function generateWithRetry(client: GoogleGenAI, model: string, contents: string): Promise<string | undefined> {
+async function generateWithRetry(
+  client: GoogleGenAI,
+  model: string,
+  contents: string,
+  systemInstruction = SYSTEM_PROMPT,
+  responseJsonSchema: unknown = jsonSchema,
+): Promise<string | undefined> {
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await client.models.generateContent({
         model,
         contents,
         config: {
-          systemInstruction: SYSTEM_PROMPT,
+          systemInstruction,
           responseMimeType: 'application/json',
-          responseJsonSchema: jsonSchema,
+          responseJsonSchema,
           ...(useThinkingLevel ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
         },
       });
@@ -49,15 +55,30 @@ async function generateWithRetry(client: GoogleGenAI, model: string, contents: s
 }
 
 export async function parseWithGemini(text: string, now: Date, timeZone: string): Promise<ParsedEvent> {
+  return jsonWithGemini(SYSTEM_PROMPT, buildUserPrompt(text, now, timeZone), ParsedEventSchema, jsonSchema);
+}
+
+/** 指示（system）と入力（user）を渡し、schema の形の JSON を返させる */
+export async function jsonWithGemini<T>(
+  system: string,
+  user: string,
+  schema: z.ZodType<T>,
+  precomputedJsonSchema?: unknown,
+): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new ProviderError('GEMINI_API_KEY がありません', 500);
   // GEMINI_BASE_URL はテスト用（ふだんは空のまま）
   const baseUrl = process.env.GEMINI_BASE_URL;
   client ??= new GoogleGenAI({ apiKey, ...(baseUrl ? { httpOptions: { baseUrl } } : {}) });
   const model = process.env.LLM_MODEL || 'gemini-3.5-flash-lite';
+  let responseSchema = precomputedJsonSchema;
+  if (!responseSchema) {
+    const { $schema: _s, ...rest } = z.toJSONSchema(schema);
+    responseSchema = rest;
+  }
   let raw: string | undefined;
   try {
-    raw = await generateWithRetry(client, model, buildUserPrompt(text, now, timeZone));
+    raw = await generateWithRetry(client, model, user, system, responseSchema);
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 429) throw new ProviderError('Gemini の無料枠の回数上限です', 429);
@@ -76,7 +97,7 @@ export async function parseWithGemini(text: string, now: Date, timeZone: string)
   } catch {
     throw new ParseError('読み取りに失敗しました');
   }
-  const result = ParsedEventSchema.safeParse(data);
+  const result = schema.safeParse(data);
   if (!result.success) throw new ParseError('読み取りに失敗しました');
   return result.data;
 }

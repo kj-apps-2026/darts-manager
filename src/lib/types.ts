@@ -16,6 +16,22 @@ export type CategoryId =
  */
 export type EventStatus = 'candidate' | 'planned' | 'done';
 
+/**
+ * 予定に付いている締切（申込締切・エントリー締切・支払い期限など）。
+ * 締切そのものは予定ではないので、カレンダーには載せず、お知らせと「確認」画面で使う。
+ */
+export type Deadline = {
+  id: string;
+  /** 何の締切か。例「申込締切」「分担金の支払い」 */
+  label: string;
+  /** 締切日 "YYYY-MM-DD" */
+  date: string;
+  /** 締切の時刻 "HH:mm"。書かれていなければなし（その日いっぱい） */
+  time?: string;
+  /** 申込などを済ませた日時（ISO）。済んだらお知らせを止める */
+  doneAt?: string;
+};
+
 export type CalendarEvent = {
   id: string;
   title: string;
@@ -28,6 +44,8 @@ export type CalendarEvent = {
   end: string;
   location?: string;
   memo?: string;
+  /** 締切。なければ空か undefined */
+  deadlines?: Deadline[];
   createdAt: string;
   updatedAt: string;
 };

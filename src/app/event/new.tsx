@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 
 import { defaultInput, EventForm } from '@/components/event-form';
 import { EventPreview } from '@/components/event-preview';
+import { WebLookupCard } from '@/components/web-lookup-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -13,7 +14,19 @@ import { parseLocal, toDateKey } from '@/lib/date';
 import { useEventStore } from '@/lib/event-store';
 import { validateEvent } from '@/lib/events';
 import { MAX_TEXT_LENGTH } from '@/lib/nl-event';
-import type { EventInput } from '@/lib/types';
+import { newDeadline } from '@/lib/deadlines';
+import type { Deadline, EventInput } from '@/lib/types';
+import { type FoundItem, infoToMemoLine } from '@/lib/web-lookup';
+
+/** Web で見つけて「入れる」を押した候補。読み取った予定に足して保存する */
+type Extras = { title: string; deadlines: Deadline[]; memo: string[] };
+
+function withExtras(input: EventInput, extras: Extras | null): EventInput {
+  if (!extras || extras.title !== input.title) return input;
+  const deadlines = [...(input.deadlines ?? []), ...extras.deadlines];
+  const memo = [input.memo?.trim(), ...extras.memo].filter(Boolean).join('\n');
+  return { ...input, deadlines: deadlines.length ? deadlines : undefined, memo: memo || undefined };
+}
 
 /**
  * 予定の追加。手間を極限まで減らすため、まず文字の入力欄だけを出す。
@@ -28,6 +41,7 @@ export default function NewEventScreen() {
   const [text, setText] = useState('');
   const [formInitial, setFormInitial] = useState<EventInput | null>(null);
   const parse = useLiveParse(formInitial ? '' : text);
+  const [extras, setExtras] = useState<Extras | null>(null);
 
   const save = (input: EventInput) => {
     addEvent(input);
@@ -43,7 +57,18 @@ export default function NewEventScreen() {
     );
   }
 
-  const ready = parse.state === 'done' && validateEvent(parse.input).length === 0 ? parse.input : null;
+  const parsed = parse.state === 'done' ? withExtras(parse.input, extras) : null;
+  const ready = parsed && validateEvent(parsed).length === 0 ? parsed : null;
+
+  const addFound = (item: FoundItem) => {
+    if (!parsed) return;
+    setExtras((prev) => {
+      const base: Extras = prev?.title === parsed.title ? prev : { title: parsed.title, deadlines: [], memo: [] };
+      return item.kind === 'deadline' && item.date
+        ? { ...base, deadlines: [...base.deadlines, newDeadline(item.date, item.label, item.time ?? undefined)] }
+        : { ...base, memo: [...base.memo, infoToMemoLine(item)] };
+    });
+  };
 
   return (
     <ThemedView style={styles.container}>
@@ -85,10 +110,21 @@ export default function NewEventScreen() {
           accessibilityLabel="予定を文で入力"
         />
 
-        <EventPreview parse={parse} />
+        <EventPreview parse={parse.state === 'done' && parsed ? { ...parse, input: parsed } : parse} />
+
+        {parsed && (
+          <WebLookupCard
+            // 予定の名前が変わったら、前の調べた結果は消す
+            key={parsed.title}
+            title={parsed.title}
+            date={parsed.start.slice(0, 10)}
+            location={parsed.location ?? null}
+            onAdd={addFound}
+          />
+        )}
 
         <Pressable
-          onPress={() => setFormInitial(parse.state === 'done' ? parse.input : defaultInput(day))}
+          onPress={() => setFormInitial(parsed ?? defaultInput(day))}
           accessibilityRole="button"
           style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
           <ThemedText type="small" style={{ color: theme.accent }}>

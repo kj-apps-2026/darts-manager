@@ -4,6 +4,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import type { z } from 'zod';
 
 import { buildUserPrompt, type ParsedEvent, SYSTEM_PROMPT } from '../src/lib/nl-event.ts';
 import { ParsedEventSchema, ParseError, ProviderError } from './schema.ts';
@@ -11,6 +12,11 @@ import { ParsedEventSchema, ParseError, ProviderError } from './schema.ts';
 let client: Anthropic | null = null;
 
 export async function parseWithClaude(text: string, now: Date, timeZone: string): Promise<ParsedEvent> {
+  return jsonWithClaude(SYSTEM_PROMPT, buildUserPrompt(text, now, timeZone), ParsedEventSchema);
+}
+
+/** 指示（system）と入力（user）を渡し、schema の形の JSON を返させる */
+export async function jsonWithClaude<T>(system: string, user: string, schema: z.ZodType<T>): Promise<T> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ProviderError('ANTHROPIC_API_KEY がありません', 500);
   client ??= new Anthropic();
   const model = process.env.LLM_MODEL || 'claude-haiku-5-5';
@@ -22,14 +28,14 @@ export async function parseWithClaude(text: string, now: Date, timeZone: string)
       max_tokens: 4000,
       ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       // 簡単な読み取りなので、考える量は少なめにして速く返す
-      output_config: { effort: 'low', format: betaZodOutputFormat(ParsedEventSchema) },
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: buildUserPrompt(text, now, timeZone) }],
+      output_config: { effort: 'low', format: betaZodOutputFormat(schema) },
+      system,
+      messages: [{ role: 'user', content: user }],
     });
     if (response.stop_reason === 'refusal') throw new ParseError('この文は読み取れませんでした');
     if (response.stop_reason === 'max_tokens') throw new ParseError('文が長すぎて読み取れませんでした');
     if (!response.parsed_output) throw new ParseError('読み取りに失敗しました');
-    return response.parsed_output;
+    return response.parsed_output as T;
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) throw new ProviderError('ANTHROPIC_API_KEY が正しくありません', 500);
     if (error instanceof Anthropic.RateLimitError) throw new ProviderError('Claude の利用回数の上限です', 429);
