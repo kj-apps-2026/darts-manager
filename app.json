@@ -8,12 +8,12 @@
     "scheme": "dartsmanager",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/icon.png",
       "bundleIdentifier": "app.dartsmanager"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#16213E",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -30,9 +30,35 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#16213E",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "groupIdentifier": "group.app.dartsmanager",
+          "widgets": [
+            {
+              "name": "AriesWidget",
+              "displayName": "A.R.I.E.S.",
+              "description": "日付・時刻・天気と、今日の予定・確認すべきことを表示します",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "initialLayout": "./src/widgets/aries-widget.tsx"
+              }
+            }
+          ]
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ホーム画面ウィジェットに、今いる場所の天気と気温を表示するために使います。"
         }
       ]
     ],
