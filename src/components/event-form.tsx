@@ -5,6 +5,7 @@ import { Chip } from '@/components/chip';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { WebLookupCard } from '@/components/web-lookup-card';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Categories, StatusLabels } from '@/lib/categories';
@@ -12,6 +13,7 @@ import { isValidTime, parseLocal, shiftEnd, toDateKey, toLocalIso } from '@/lib/
 import { newDeadline } from '@/lib/deadlines';
 import { validateEvent } from '@/lib/events';
 import type { CalendarEvent, Deadline, EventInput, EventStatus } from '@/lib/types';
+import { type FoundItem, infoToMemoLine } from '@/lib/web-lookup';
 
 const STATUSES: EventStatus[] = ['candidate', 'planned', 'done'];
 
@@ -127,6 +129,14 @@ export function EventForm({
   const addDeadline = () =>
     setForm((f) => ({ ...f, deadlines: [...f.deadlines, newDeadline(toDateKey(new Date()))] }));
 
+  /** Web で見つけた候補を入れる。締切は締切欄へ、情報はメモの末尾へ */
+  const addFound = (item: FoundItem) =>
+    setForm((f) =>
+      item.kind === 'deadline' && item.date
+        ? { ...f, deadlines: [...f.deadlines, newDeadline(item.date, item.label, item.time ?? undefined)] }
+        : { ...f, memo: [f.memo.trim(), infoToMemoLine(item)].filter(Boolean).join('\n') },
+    );
+
   const submit = () => {
     const input = fromForm(form);
     const problems = validateEvent(input);
@@ -238,6 +248,13 @@ export function EventForm({
           placeholder="会場・店舗名など"
           placeholderTextColor={theme.textSecondary}
           style={inputStyle}
+        />
+
+        <WebLookupCard
+          title={form.title}
+          date={form.startDate || null}
+          location={form.location.trim() || null}
+          onAdd={addFound}
         />
 
         <Label>締切（申込・エントリー・支払いなど）</Label>
