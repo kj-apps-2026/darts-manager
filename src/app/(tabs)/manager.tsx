@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -92,11 +93,18 @@ export default function ManagerScreen() {
       <SafeAreaView style={styles.safe} edges={['top']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.header}>
-            <View>
-              <ThemedText style={styles.title}>アリエス</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                A.R.I.E.S. — Automated Routine &amp; Intelligent Everyday Support
-              </ThemedText>
+            <View style={styles.brand}>
+              <Image
+                source={require('@/assets/images/aries-mark.png')}
+                style={styles.mark}
+                accessibilityLabel="A.R.I.E.S. のロゴ"
+              />
+              <View style={styles.flexShrink}>
+                <ThemedText style={styles.title}>アリエス</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  A.R.I.E.S. — Automated Routine &amp; Intelligent Everyday Support
+                </ThemedText>
+              </View>
             </View>
             {messages.length > 0 && (
               <Pressable onPress={clear} hitSlop={8} accessibilityRole="button">
@@ -230,6 +238,10 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two,
   },
   title: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  flexShrink: { flexShrink: 1 },
+  // ロゴは白い角丸の正方形のまま見せる（暗い画面でもアプリのアイコンと同じ見え方）
+  mark: { width: 44, height: 44, borderRadius: 10 },
   content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four, gap: Spacing.two },
   section: { marginTop: Spacing.three },
   bubble: { maxWidth: '88%', borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },

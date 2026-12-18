@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useCheckIns } from '@/hooks/use-check-ins';
 import { useDeadlineReminders } from '@/hooks/use-deadline-reminders';
+import { useHomeWidget } from '@/hooks/use-home-widget';
 import { EventStoreProvider, useEventStore } from '@/lib/event-store';
 
 SplashScreen.preventAutoHideAsync();
@@ -14,6 +15,7 @@ function HideSplashWhenLoaded() {
   const { events, loaded, updateEvent } = useEventStore();
   useDeadlineReminders(events, loaded);
   useCheckIns(events, loaded, updateEvent);
+  useHomeWidget(events, loaded);
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
