@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdSlot } from '@/components/ad-slot';
 import { AddButton } from '@/components/add-button';
 import { EventRow } from '@/components/event-row';
 import { MONTH_HEADER_HEIGHT, MonthBlock, WEEK_ROW_HEIGHT } from '@/components/month-calendar';
@@ -21,6 +22,7 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTabBarSpace } from '@/hooks/use-tab-bar-space';
 import { useTheme } from '@/hooks/use-theme';
+import { withFeedAds } from '@/lib/ads';
 import { formatDayLabel, formatMonthLabel, toDateKey, weekdayLabels } from '@/lib/date';
 import { useEventStore } from '@/lib/event-store';
 import { eventsOnDay } from '@/lib/events';
@@ -153,7 +155,13 @@ export default function CalendarScreen() {
               {selectedEvents.length === 0 ? (
                 <EmptyNote>予定はありません。右下の＋から追加できます</EmptyNote>
               ) : (
-                selectedEvents.map((e) => <EventRow key={e.id} event={e} />)
+                withFeedAds(selectedEvents).map((entry) =>
+                  entry.kind === 'ad' ? (
+                    <AdSlot key={`ad-${entry.position}`} slot="feed" seed={selected.getDate() + entry.position} />
+                  ) : (
+                    <EventRow key={entry.item.id} event={entry.item} />
+                  ),
+                )
               )}
             </ScrollView>
           </View>

@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { AdSlot } from '@/components/ad-slot';
 import { AddButton } from '@/components/add-button';
 import { EventRow } from '@/components/event-row';
 import { EmptyNote, Screen, SectionTitle } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { withFeedAds } from '@/lib/ads';
 import { addDays, formatDayLabel, toDateKey } from '@/lib/date';
 import { useEventStore } from '@/lib/event-store';
 import { eventsOnDay } from '@/lib/events';
@@ -31,6 +33,9 @@ export default function TodayScreen() {
       title="今日"
       subtitle={formatDayLabel(today)}
       overlay={<AddButton date={toDateKey(today)} />}>
+      {/* 起動直後の上部バナー枠。告知は日ごとに入れ替わる */}
+      <AdSlot slot="today-top" seed={today.getDate()} />
+
       {review.total > 0 && (
         <Pressable onPress={() => router.navigate('/review')}>
             <ThemedView type="backgroundSelected" style={styles.notice}>
@@ -53,16 +58,22 @@ export default function TodayScreen() {
       {upcoming.length === 0 ? (
         <EmptyNote>予定はありません</EmptyNote>
       ) : (
-        upcoming.map(({ day, events: dayEvents }) => (
-          <ThemedView key={toDateKey(day)} style={styles.day}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {formatDayLabel(day)}
-            </ThemedText>
-            {dayEvents.map((e) => (
-              <EventRow key={e.id} event={e} />
-            ))}
-          </ThemedView>
-        ))
+        withFeedAds(upcoming).map((entry) =>
+          entry.kind === 'ad' ? (
+            <ThemedView key={`ad-${entry.position}`} style={styles.day}>
+              <AdSlot slot="feed" seed={today.getDate() + entry.position + 1} />
+            </ThemedView>
+          ) : (
+            <ThemedView key={toDateKey(entry.item.day)} style={styles.day}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {formatDayLabel(entry.item.day)}
+              </ThemedText>
+              {entry.item.events.map((e) => (
+                <EventRow key={e.id} event={e} />
+              ))}
+            </ThemedView>
+          ),
+        )
       )}
     </Screen>
   );

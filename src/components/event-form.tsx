@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
@@ -86,11 +86,14 @@ export function EventForm({
   submitLabel,
   onSubmit,
   onDelete,
+  footer,
 }: {
   initial: EventInput | CalendarEvent;
   submitLabel: string;
   onSubmit: (input: EventInput) => void;
   onDelete?: () => void;
+  /** フォームのいちばん下に置くもの（予定の詳細画面の広告枠など） */
+  footer?: ReactNode;
 }) {
   const theme = useTheme();
   const [form, setForm] = useState(() => toForm(initial));
@@ -357,6 +360,8 @@ export function EventForm({
             </ThemedText>
           </Pressable>
         )}
+
+        {footer}
       </KeyboardScrollView>
     </ThemedView>
   );
