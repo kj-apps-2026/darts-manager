@@ -5,6 +5,7 @@ import {
   Platform,
   ScrollView,
   TextInput,
+  View,
   type KeyboardEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -27,7 +28,9 @@ type Measurable = { measureInWindow?: (cb: (x: number, y: number, w: number, h: 
 export function KeyboardScrollView({ onScroll, children, ...props }: ScrollViewProps) {
   const scroll = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
-  // キーボードの高さ。下にその分の余白（inset）を足して、一番下の欄までスクロールできるようにする
+  // 同じキーボード位置の知らせが続けて来ても、動かすのは 1 回だけにする
+  const lastReveal = useRef({ top: -1, at: 0 });
+  // キーボードの高さ。下にその分の余白を足して、一番下の欄までスクロールできるようにする
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
@@ -36,19 +39,31 @@ export function KeyboardScrollView({ onScroll, children, ...props }: ScrollViewP
       // 閉じるときも「枠が変わった」知らせが来るので、画面の下に消えた場合は余白を戻す
       if (keyboardTop >= Dimensions.get('screen').height) {
         setKeyboardHeight(0);
+        lastReveal.current = { top: -1, at: 0 };
         return;
       }
       setKeyboardHeight(e.endCoordinates.height);
-      const input = TextInput.State.currentlyFocusedInput() as Measurable | null;
-      if (!input?.measureInWindow) return;
-      input.measureInWindow((_x, y, _w, h) => {
-        const overflow = y + h + MARGIN - keyboardTop;
-        // 欄がとても高いときは、上端が見出しに隠れない範囲までにとどめる
-        const delta = Math.min(overflow, y - TOP_LIMIT);
-        if (delta > 0) scroll.current?.scrollTo({ y: offset.current + delta, animated: true });
-      });
+      const now = Date.now();
+      if (lastReveal.current.top === keyboardTop && now - lastReveal.current.at < 500) return;
+      lastReveal.current = { top: keyboardTop, at: now };
+      // 下の余白が画面に反映されてから（2 フレーム後）動かす。先に動かすと、余白がなくて途中で止まる
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const input = TextInput.State.currentlyFocusedInput() as Measurable | null;
+          if (!input?.measureInWindow) return;
+          input.measureInWindow((_x, y, _w, h) => {
+            const overflow = y + h + MARGIN - keyboardTop;
+            // 欄がとても高いときは、上端が見出しに隠れない範囲までにとどめる
+            const delta = Math.min(overflow, y - TOP_LIMIT);
+            if (delta > 0) scroll.current?.scrollTo({ y: offset.current + delta, animated: true });
+          });
+        }),
+      );
     };
-    const hide = () => setKeyboardHeight(0);
+    const hide = () => {
+      setKeyboardHeight(0);
+      lastReveal.current = { top: -1, at: 0 };
+    };
     // iPhone はキーボードが動き出す前（will）に知らせが来るので、同時に動かせる
     const ios = Platform.OS === 'ios';
     const subs = [
@@ -64,14 +79,14 @@ export function KeyboardScrollView({ onScroll, children, ...props }: ScrollViewP
       ref={scroll}
       keyboardShouldPersistTaps="handled"
       scrollEventThrottle={16}
-      contentInset={{ bottom: keyboardHeight }}
-      scrollIndicatorInsets={{ bottom: keyboardHeight }}
       {...props}
       onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
         offset.current = e.nativeEvent.contentOffset.y;
         onScroll?.(e);
       }}>
       {children}
+      {/* キーボードの高さ分の余白。これがあるので一番下の欄もキーボードの上まで上げられる */}
+      <View style={{ height: keyboardHeight }} />
     </ScrollView>
   );
 }
