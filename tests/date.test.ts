@@ -60,6 +60,9 @@ describe('formatRange', () => {
     assert.equal(formatRange('2026-12-18T22:00', '2026-12-19T02:00', false), '22:00〜12/19 02:00');
     assert.equal(formatRange('2026-12-18T00:00', '2026-12-18T00:00', true), '終日');
   });
+  it('shows only the start when there is no end time', () => {
+    assert.equal(formatRange('2026-12-19T19:00', '2026-12-19T19:00', false), '19:00〜');
+  });
 });
 
 describe('shiftEnd', () => {

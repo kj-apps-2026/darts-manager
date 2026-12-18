@@ -8,13 +8,13 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Categories, StatusLabels } from '@/lib/categories';
-import { isValidTime, shiftEnd } from '@/lib/date';
+import { isValidTime, parseLocal, shiftEnd, toLocalIso } from '@/lib/date';
 import { validateEvent } from '@/lib/events';
 import type { CalendarEvent, EventInput, EventStatus } from '@/lib/types';
 
 const STATUSES: EventStatus[] = ['candidate', 'planned', 'done'];
 
-/** 新しい予定の初期値。date は "YYYY-MM-DD" */
+/** 新しい予定の初期値。date は "YYYY-MM-DD"。終了は決めない（開始と同じ＝終了なし） */
 export function defaultInput(date: string): EventInput {
   return {
     title: '',
@@ -22,7 +22,7 @@ export function defaultInput(date: string): EventInput {
     status: 'planned',
     allDay: false,
     start: `${date}T10:00`,
-    end: `${date}T11:00`,
+    end: `${date}T10:00`,
   };
 }
 
@@ -31,6 +31,8 @@ type FormState = {
   categoryId: EventInput['categoryId'];
   status: EventStatus;
   allDay: boolean;
+  /** 終了時刻を入れるか。入れないときは終了＝開始として保存し、「19:00〜」と表示する */
+  hasEnd: boolean;
   startDate: string;
   startTime: string;
   endDate: string;
@@ -47,6 +49,7 @@ function toForm(input: EventInput | CalendarEvent): FormState {
     categoryId: input.categoryId,
     status: input.status,
     allDay: input.allDay,
+    hasEnd: input.start !== input.end,
     startDate,
     startTime,
     endDate,
@@ -58,13 +61,14 @@ function toForm(input: EventInput | CalendarEvent): FormState {
 
 function fromForm(f: FormState): EventInput {
   const time = (t: string) => (f.allDay ? '00:00' : t.trim());
+  const start = `${f.startDate.trim()}T${time(f.startTime)}`;
   return {
     title: f.title.trim(),
     categoryId: f.categoryId,
     status: f.status,
     allDay: f.allDay,
-    start: `${f.startDate.trim()}T${time(f.startTime)}`,
-    end: `${f.endDate.trim()}T${time(f.endTime)}`,
+    start,
+    end: f.hasEnd ? `${f.endDate.trim()}T${time(f.endTime)}` : f.allDay ? `${f.startDate.trim()}T00:00` : start,
     location: f.location.trim() || undefined,
     memo: f.memo.trim() || undefined,
   };
@@ -100,12 +104,24 @@ export function EventForm({
       return { ...f, startDate, startTime, endDate, endTime };
     });
 
+  /** 「終了を入れる」をオンにしたら、まず開始の1時間後を入れておく（本人が選んだときだけ） */
+  const toggleEnd = (on: boolean) =>
+    setForm((f) => {
+      if (!on) return { ...f, hasEnd: false };
+      const s = parseLocal(`${f.startDate}T${f.allDay ? '00:00' : f.startTime}`);
+      if (!s) return { ...f, hasEnd: true };
+      const [endDate, endTime] = toLocalIso(
+        f.allDay ? new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1) : new Date(s.getTime() + 3600000),
+      ).split('T');
+      return { ...f, hasEnd: true, endDate, endTime };
+    });
+
   const submit = () => {
     const input = fromForm(form);
     const problems = validateEvent(input);
     if (!form.allDay) {
       if (!isValidTime(form.startTime)) problems.push('開始の時刻が正しくありません');
-      if (!isValidTime(form.endTime)) problems.push('終了の時刻が正しくありません');
+      if (form.hasEnd && !isValidTime(form.endTime)) problems.push('終了の時刻が正しくありません');
     }
     setErrors(problems);
     if (problems.length === 0) onSubmit(input);
@@ -115,7 +131,11 @@ export function EventForm({
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        // iPhone では見出し（ヘッダー）が透けて重なるので、その分だけ中身を下げる
+        contentInsetAdjustmentBehavior="automatic">
         <TextInput
           value={form.title}
           onChangeText={(v) => set('title', v)}
@@ -172,27 +192,32 @@ export function EventForm({
           )}
         </View>
 
-        <Label>終了</Label>
-        <View style={styles.dateRow}>
-          <View style={styles.date}>
-            <DateField
-              mode="date"
-              value={form.endDate}
-              onChange={(v) => set('endDate', v)}
-              accessibilityLabel="終了の日付"
-            />
-          </View>
-          {!form.allDay && (
-            <View style={styles.time}>
+        <View style={styles.switchRow}>
+          <ThemedText>終了{form.allDay ? '日' : '時刻'}を入れる</ThemedText>
+          <Switch value={form.hasEnd} onValueChange={toggleEnd} />
+        </View>
+        {form.hasEnd && (
+          <View style={styles.dateRow}>
+            <View style={styles.date}>
               <DateField
-                mode="time"
-                value={form.endTime}
-                onChange={(v) => set('endTime', v)}
-                accessibilityLabel="終了の時刻"
+                mode="date"
+                value={form.endDate}
+                onChange={(v) => set('endDate', v)}
+                accessibilityLabel="終了の日付"
               />
             </View>
-          )}
-        </View>
+            {!form.allDay && (
+              <View style={styles.time}>
+                <DateField
+                  mode="time"
+                  value={form.endTime}
+                  onChange={(v) => set('endTime', v)}
+                  accessibilityLabel="終了の時刻"
+                />
+              </View>
+            )}
+          </View>
+        )}
 
         <Label>場所</Label>
         <TextInput

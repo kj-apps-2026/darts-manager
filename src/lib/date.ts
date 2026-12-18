@@ -98,7 +98,7 @@ export function weekdayLabels(): string[] {
   return [...WEEKDAYS];
 }
 
-/** 予定一覧での時刻表示。"終日" / "18:00〜20:00" / "18:00〜12/19 10:00" */
+/** 予定一覧での時刻表示。"終日" / "18:00〜20:00" / "18:00〜"（終了なし） / "18:00〜12/19 10:00" */
 export function formatRange(start: string, end: string, allDay: boolean): string {
   const s = parseLocal(start);
   const e = parseLocal(end);
@@ -106,6 +106,7 @@ export function formatRange(start: string, end: string, allDay: boolean): string
   if (allDay) {
     return isSameDay(s, e) ? '終日' : `終日〜${e.getMonth() + 1}/${e.getDate()}`;
   }
+  if (s.getTime() === e.getTime()) return `${toTime(s)}〜`;
   if (isSameDay(s, e)) return `${toTime(s)}〜${toTime(e)}`;
   return `${toTime(s)}〜${e.getMonth() + 1}/${e.getDate()} ${toTime(e)}`;
 }
