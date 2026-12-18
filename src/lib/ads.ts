@@ -13,7 +13,9 @@ export type AdSlotId =
   /** 予定表の月の見出しのすぐ下のバナー（× で閉じられる） */
   | 'calendar-top'
   /** 今日の画面のいちばん下の大きな枠（TimeTree の日付画面の下と同じ） */
-  | 'today-bottom';
+  | 'today-bottom'
+  /** 確認の画面のいちばん下の大きな枠（KJ さん追加 2026-12-19） */
+  | 'review-bottom';
 
 /** 枠の形。banner = 細長い帯、large = 画像の大きな枠 */
 export type AdSize = 'banner' | 'large';
@@ -21,13 +23,15 @@ export type AdSize = 'banner' | 'large';
 export const AdSlotSizes: Record<AdSlotId, AdSize> = {
   'calendar-top': 'banner',
   'today-bottom': 'large',
+  'review-bottom': 'large',
 };
 
 /**
- * 広告画像の縦横比（横 ÷ 縦）。広告の画像はこの比率で作る。
- * banner は 横 1200 × 縦 300（4:1）、large は 横 1200 × 縦 628（約 1.91:1、AdMob や SNS 広告と同じ比率）
+ * 枠の縦横比（横 ÷ 縦）。将来 AdMob に差し替えやすいよう、AdMob の標準サイズに合わせる。
+ *   banner = AdMob「バナー」320×50（画像は 1280×200 で作る）
+ *   large  = AdMob「レクタングル（中）」300×250（画像は 1200×1000、動画は 720×600）
  */
-export const AdImageRatio: Record<AdSize, number> = { banner: 4, large: 1200 / 628 };
+export const AdImageRatio: Record<AdSize, number> = { banner: 320 / 50, large: 300 / 250 };
 
 export type HouseAd = {
   id: string;

@@ -20,9 +20,9 @@ describe('pickHouseAd', () => {
 });
 
 describe('AdImageRatio', () => {
-  it('uses 4:1 banners and 1200x628 large images', () => {
-    assert.equal(AdImageRatio.banner, 4);
-    assert.ok(Math.abs(AdImageRatio.large - 1.91) < 0.01);
+  it('matches the AdMob banner (320x50) and medium rectangle (300x250)', () => {
+    assert.equal(AdImageRatio.banner, 6.4);
+    assert.equal(AdImageRatio.large, 1.2);
   });
 });
 

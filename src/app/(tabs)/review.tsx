@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AdSlot } from '@/components/ad-slot';
 import { EventRow } from '@/components/event-row';
 import { EmptyNote, Screen, SectionTitle } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
@@ -75,6 +76,9 @@ export default function ReviewScreen() {
           </View>
         ))
       )}
+
+      {/* 広告枠（今日の画面と同じく、いちばん下）。今日の画面とは別の告知が出る */}
+      <AdSlot slot="review-bottom" seed={new Date().getDate() + 1} />
     </Screen>
   );
 }
