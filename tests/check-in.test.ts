@@ -31,6 +31,8 @@ const movie = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   ...over,
 });
 
+const U = { intent: 'chat' as const, goal: '', audience: null, scope: null, must_include: [], must_not_include: [], outline: [] };
+
 const QUESTION = '25日のエリサさんとの横浜での映画、映画館と観る作品は決まりましたか？上映スケジュールや予約のページまでお調べしましょうか？';
 const judged = (e: CalendarEvent, now = new Date(2026, 11, 18, 22, 0)) =>
   ({
@@ -186,18 +188,18 @@ describe('マネージャーとの会話', () => {
   it('Web がいらない質問は1回で答える', async () => {
     let calls = 0;
     const r = await chatWithManager(input, {
-      ask: (async () => (calls++, { reply: 'はい', web_searches: [], event_text: null })) as never,
+      ask: (async () => (calls++, { reply: 'はい', web_searches: [], event_text: null, understanding: U })) as never,
       search: async () => assert.fail('検索しない'),
     });
     assert.equal(calls, 1);
-    assert.deepEqual(r, { reply: 'はい', sources: [], eventText: null });
+    assert.deepEqual(r, { reply: 'はい', sources: [], eventText: null, understood: null });
   });
   it('Web がいる質問は調べてから答え、確かめられた出どころだけ付ける', async () => {
     let calls = 0;
     const r = await chatWithManager(input, {
       ask: (async () =>
         calls++ === 0
-          ? { reply: '', web_searches: ['横浜 映画 上映 12月25日'], event_text: null }
+          ? { reply: '', web_searches: ['横浜 映画 上映 12月25日'], event_text: null, understanding: U }
           : { reply: '109シネマズ川崎でアバターが18:30からあります。', citations: [{ source: 1, quote: 'アバター ファイア・アンド・アッシュ 10:00 13:40 18:30' }, { source: 2, quote: 'ない文' }] }) as never,
       search: async () => [
         { title: '109シネマズ川崎', url: URL1, text: PAGE },
@@ -210,7 +212,7 @@ describe('マネージャーとの会話', () => {
   it('根拠を確かめられなければ、そう書いて読んだページを全部出す', async () => {
     let calls = 0;
     const r = await chatWithManager(input, {
-      ask: (async () => (calls++ === 0 ? { reply: '', web_searches: ['q'], event_text: null } : { reply: 'たぶん18時', citations: [] })) as never,
+      ask: (async () => (calls++ === 0 ? { reply: '', web_searches: ['q'], event_text: null, understanding: U } : { reply: 'たぶん18時', citations: [] })) as never,
       search: async () => [{ title: 'A', url: URL1, text: PAGE }],
     });
     assert.match(r.reply, /確かめられませんでした/);
@@ -225,7 +227,7 @@ describe('会話で複数の言葉で調べる', () => {
     let calls = 0;
     const r = await chatWithManager(input, {
       ask: (async (_s: string, user: string) => {
-        if (calls++ === 0) return { reply: '', web_searches: ['A', 'B', 'A', ' '], event_text: null };
+        if (calls++ === 0) return { reply: '', web_searches: ['A', 'B', 'A', ' '], event_text: null, understanding: U };
         asked.push(user);
         return { reply: '見つかりました', citations: [{ source: 2, quote: '第18戦 茨城 ベスト8' }] };
       }) as never,
@@ -242,13 +244,67 @@ describe('会話で複数の言葉で調べる', () => {
     let calls = 0;
     await assert.rejects(
       chatWithManager(input, {
-        ask: (async () => (calls++ === 0 ? { reply: '', web_searches: ['A'], event_text: null } : assert.fail())) as never,
+        ask: (async () => (calls++ === 0 ? { reply: '', web_searches: ['A'], event_text: null, understanding: U } : assert.fail())) as never,
         search: async () => {
           throw new Error('TAVILY_API_KEY がありません');
         },
       }),
       /TAVILY/,
     );
+  });
+});
+
+describe('頼みを読み解いてから書く', () => {
+  const input = { messages: [{ role: 'user' as const, text: '宇田英理沙のPERFECTの26年度の戦績報告書をスポンサー向けに' }], events: '', now: '2026-12-19T03:00' };
+  const DOC = {
+    intent: 'document' as const,
+    goal: 'スポンサーに送る2026年度のPERFECT戦績報告書',
+    audience: 'スポンサー',
+    scope: '宇田英理沙／2026年',
+    must_include: ['年間順位'],
+    must_not_include: ['2026年以外の成績'],
+    outline: ['表題', '総括', '大会別の戦績'],
+  };
+  it('読み解いた結果を書く AI と見直す AI に渡し、見直した版を返す', async () => {
+    const prompts: string[] = [];
+    let calls = 0;
+    const r = await chatWithManager(input, {
+      ask: (async (system: string, user: string) => {
+        prompts.push(user);
+        calls++;
+        if (calls === 1) return { understanding: DOC, reply: '', web_searches: ['宇田英理沙 PERFECT 2026'], event_text: null };
+        if (calls === 2) return { reply: '下書き（2025年は80位）', citations: [{ source: 1, quote: '2026年 第18戦 茨城 ベスト8' }] };
+        assert.match(system, /編集者/);
+        return { problems: ['範囲外の2025年を消した'], revised: '2026年度 PERFECT 戦績報告書…' };
+      }) as never,
+      search: async () => [{ title: '選手名鑑', url: 'https://a/2', text: '2026年 第18戦 茨城 ベスト8' }],
+    });
+    assert.equal(calls, 3);
+    assert.match(prompts[1], /入れないこと: 2026年以外の成績/);
+    assert.match(prompts[1], /構成: 表題 → 総括 → 大会別の戦績/);
+    assert.match(prompts[2], /下書き:\n下書き（2025年は80位）/);
+    assert.equal(r.reply, '2026年度 PERFECT 戦績報告書…');
+    assert.equal(r.understood, 'スポンサーに送る2026年度のPERFECT戦績報告書');
+  });
+  it('見直しに失敗しても下書きを返す', async () => {
+    let calls = 0;
+    const r = await chatWithManager(input, {
+      ask: (async () => {
+        calls++;
+        if (calls === 1) return { understanding: DOC, reply: '報告書の下書き', web_searches: [], event_text: null };
+        throw new Error('混み合っています');
+      }) as never,
+      search: async () => assert.fail(),
+    });
+    assert.equal(r.reply, '報告書の下書き');
+  });
+  it('ふだんの会話は見直さない', async () => {
+    let calls = 0;
+    await chatWithManager(input, {
+      ask: (async () => (calls++, { understanding: U, reply: 'こんにちは', web_searches: [], event_text: null })) as never,
+      search: async () => assert.fail(),
+    });
+    assert.equal(calls, 1);
   });
 });
 

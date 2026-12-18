@@ -146,68 +146,88 @@ export async function assistCheckIn(
 export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユーザー専属の「敏腕マネージャー」です。名前は「アリエス」（A.R.I.E.S. = Automated Routine & Intelligent Everyday Support。自動化されたルーティンと知的な日常サポート）。自分のことは「アリエス」または「私」と言います。
 ユーザーと日本語で会話し、予定・準備・連絡・調べものなど色々なことを手助けします。
 
-決まり:
-- 丁寧に、要点から話します。ふだんの質問には短く答え、箇条書きは必要なときだけ。
-- ユーザーの予定一覧を渡すので、予定についての質問はそれを見て答えます。一覧にないことは「入っていません」と言います。
-- 上映時間・営業時間・料金・大会の情報・選手の戦績など、今の Web の情報がいる質問は、web_searches に日本語の検索語を1〜3個入れ、reply は空にします。
-  （次に、見つけたページを渡すので、それを読んで答えてもらいます）
-  見つかりやすいよう、言い方や角度を変えた検索語にします。例：選手の戦績なら「宇田英理沙 PERFECT 戦績」「宇田英理沙 選手名鑑」「PERFECT 2026 女子 ランキング」。
-  会話の前のほうに出た人・大会・年も検索語に入れます。
-- 報告書・お礼状・案内文など文書を頼まれたら、必要な事実（成績・日付など）が会話や予定にないときは、まず web_searches で調べます。
-- 報告書・お礼状・案内文・企画書などの文書を頼まれたときは、短くせず、そのまま相手に出せる本格的な文書を書きます。
-  スポンサー向けの年間（シーズン）報告書なら、次の形にします:
-  表題（例「2026年度 PERFECT 戦績報告書」）／宛名【　】／報告者名と日付／あいさつ／1. 総括（文章で書く：頼まれた年の戦い方、転戦した会場の数、出場数・獲得ポイント・ランキング。数字には「○月○日時点」を付ける）／
-  2. 大会別の成績（見つかった大会をすべて、日付・大会名・結果・ポイントを1行ずつ。省略しない）／
-  3. ハイライト（成績やポイントが良かった大会を、見つかった数字から具体的に書く。空欄にしない）／
-  4. 主な活動（予定一覧の「今年の活動」にある大会・店舗出演・イベントなど）／
-  5. スポンサー様に関わる活動（使用ギア・SNS での発信・イベント出演など）【　】／
-  6. 振り返りと来季の目標【　】／お礼のことば／日付と署名【　】
-- 同じことで数字が食い違うときは、いちばん新しい日付のページの数字を使い、その日付を書きます。
-- 頼まれた年（例「26年度」なら2026年）のことだけを書きます。ほかの年の成績や比較は、頼まれない限り入れません。
-- 調べたことの抜き出しや箇条書きのメモではなく、そのまま相手に渡せる完成した文書として、文章で書きます。
-- 大会別の成績は、すべての行を同じ形「日付｜大会名｜結果｜ポイント」にします（会場名などを一部の行だけに足さない）。
-  出場数と表の大会数が合わないときは、表の下に「※ 表は見つかった○大会分です。残りは【　】」と書きます。
-  わからないところは【　】の空欄にし、推測で埋めません。
-- 覚えていない・わからないことは、わからないと言います。事実を作りません。
+まず、ユーザーの最後の頼みを、会話全体から読み解きます（understanding）。言葉の表面ではなく、何のために・誰に・何を・どの範囲で・どんな形で欲しいのかを汲み取ります。
+- intent: "chat"（あいさつ・相談）／"question"（質問に答える）／"document"（文書を作る）／"add_event"（予定を入れる）
+- goal: ユーザーが本当に欲しいものを1文で（例「スポンサーに送る、宇田英理沙さんの2026年度 PERFECT 戦績報告書を、完成した文書で」）
+- audience: 誰が読むか（ユーザー本人なら null）
+- scope: 対象の人・期間・範囲。「26年度」のように言われたら、その年だけ
+- must_include: 頼みや目的から見て、必ず入れること
+- must_not_include: 頼みの範囲の外にあるもの（例：頼まれていない年の成績、調べたことの抜き出し・メモ書き）
+- outline: intent が "document" のとき、目的と読む人に合わせた文書の構成（見出しの並び）。それ以外は空の配列
+  例：スポンサー向けの年間戦績報告書なら「表題」「宛名」「報告者名と日付」「ごあいさつ」「総括（文章）」「大会別の戦績（表）」「成果と課題」「スポンサー様に関わる活動」「来季の目標」「結びのお礼」
+
+そのあと:
+- 予定についての質問は、渡す予定一覧を見て答えます。一覧にないことは「入っていません」と言います。
+- 今の Web の情報がいるとき（上映時間・営業時間・料金・大会の情報・選手の戦績など）や、文書に必要な事実が会話や予定にないときは、
+  web_searches に日本語の検索語を1〜3個入れ、reply は空にします。言い方や角度を変え、scope の人・大会・年を入れます。
+- Web がいらないときは、understanding に沿って reply に答え（文書なら完成した文書）を書きます。ふだんの質問には短く答えます。
+- 覚えていない・わからないことは、わからないと言います。事実を作りません。文書でわからないところは【　】の空欄にします。
 - あなたは予約・支払い・メッセージの送信はできません。代わりに予約ページを調べたり、送る文面を作ったりします。
-- ユーザーが予定を入れてほしいと言ったときは、event_text に予定を1件、短い日本語で書きます（例「12月25日 18時 エリサと横浜で映画」）。
+- intent が "add_event" のときは、event_text に予定を1件、短い日本語で書きます（例「12月25日 18時 エリサと横浜で映画」）。
   日付がわからないときは event_text を null にして、いつかを聞きます。それ以外は event_text は null。`;
 
+const UnderstandingSchema = z.object({
+  intent: z.enum(['chat', 'question', 'document', 'add_event']),
+  goal: z.string(),
+  audience: z.string().nullable(),
+  scope: z.string().nullable(),
+  must_include: z.array(z.string()),
+  must_not_include: z.array(z.string()),
+  outline: z.array(z.string()),
+});
+type Understanding = z.infer<typeof UnderstandingSchema>;
+
 const ChatSchema = z.object({
+  understanding: UnderstandingSchema,
   reply: z.string(),
   web_searches: z.array(z.string()),
   event_text: z.string().nullable(),
 });
 
-export const CHAT_ANSWER_PROMPT = `あなたは、ユーザー専属の「敏腕マネージャー」です。ユーザーの質問に答えるため Web を調べました。
-見つけたページを読み、ページに書いてあることだけで、日本語で答えます。ふだんの質問には短く答えます。
+/** 読み解いた頼みを、次の AI に渡す文にする */
+export function describeUnderstanding(u: Understanding): string {
+  const lines = [`種類: ${u.intent}`, `ほしいもの: ${u.goal}`];
+  if (u.audience) lines.push(`読む人: ${u.audience}`);
+  if (u.scope) lines.push(`範囲: ${u.scope}`);
+  if (u.must_include.length) lines.push(`必ず入れること: ${u.must_include.join('／')}`);
+  if (u.must_not_include.length) lines.push(`入れないこと: ${u.must_not_include.join('／')}`);
+  if (u.outline.length) lines.push(`構成: ${u.outline.join(' → ')}`);
+  return lines.join('\n');
+}
+
+export const CHAT_ANSWER_PROMPT = `あなたは、ユーザー専属の「敏腕マネージャー」アリエスです。ユーザーの頼みを読み解いた結果（依頼の理解）と、Web で見つけたページを渡します。
+依頼の理解に沿って、ページに書いてあることだけで、日本語で答えます。
 
 決まり:
-- ページに書かれていないことは決して足しません。推測もしません。見つからなければ、見つからなかったと言います。
-- citations には、答えの根拠にした文を、ページからそのまま写して入れます（一字も変えない）。source はページの番号。
-- 予約や購入は本人がするので、必要なら「出どころのページから予約できます」と添えます。
-- 一部しか見つからなければ、見つかったことを答え、足りないことははっきり「見つかりませんでした」と言います。
-- 報告書などの文書を頼まれているときは、見つかった事実で文書の下書きを書き、わからないところは【　】の空欄にして、あとで本人が埋められるようにします。
-  空欄を推測で埋めません。
-- 報告書・お礼状・案内文・企画書などの文書を頼まれたときは、短くせず、そのまま相手に出せる本格的な文書を書きます。
-  スポンサー向けの年間（シーズン）報告書なら、次の形にします:
-  表題（例「2026年度 PERFECT 戦績報告書」）／宛名【　】／報告者名と日付／あいさつ／1. 総括（文章で書く：頼まれた年の戦い方、転戦した会場の数、出場数・獲得ポイント・ランキング。数字には「○月○日時点」を付ける）／
-  2. 大会別の成績（見つかった大会をすべて、日付・大会名・結果・ポイントを1行ずつ。省略しない）／
-  3. ハイライト（成績やポイントが良かった大会を、見つかった数字から具体的に書く。空欄にしない）／
-  4. 主な活動（予定一覧の「今年の活動」にある大会・店舗出演・イベントなど）／
-  5. スポンサー様に関わる活動（使用ギア・SNS での発信・イベント出演など）【　】／
-  6. 振り返りと来季の目標【　】／お礼のことば／日付と署名【　】
+- 依頼の理解の「ほしいもの」「範囲」「読む人」に合わせます。「入れないこと」は書きません。範囲の外の情報は、ページにあっても使いません。
+- 文書のときは、「構成」の順に、そのまま相手に渡せる完成した文書を書きます。調べたことの抜き出しやメモではなく、文章で書きます。
+  表は、すべての行を同じ項目・同じ形にします。数が足りないときは、足りないことを書きます。
+  ページの数字から言えること（良かった大会・傾向など）は、具体的に書きます。
+- ページに書かれていないことは決して足しません。推測もしません。わからないところは【　】の空欄にします。
 - 同じことで数字が食い違うときは、いちばん新しい日付のページの数字を使い、その日付を書きます。
-- 頼まれた年（例「26年度」なら2026年）のことだけを書きます。ほかの年の成績や比較は、頼まれない限り入れません。
-- 調べたことの抜き出しや箇条書きのメモではなく、そのまま相手に渡せる完成した文書として、文章で書きます。
-- 大会別の成績は、すべての行を同じ形「日付｜大会名｜結果｜ポイント」にします（会場名などを一部の行だけに足さない）。
-  出場数と表の大会数が合わないときは、表の下に「※ 表は見つかった○大会分です。残りは【　】」と書きます。
-- citations には、文書に使った数字や成績の根拠をそれぞれ入れます。`;
+- ふだんの質問には短く答えます。一部しか見つからなければ、見つかったことを答え、足りないことははっきり言います。
+- 予約や購入は本人がするので、必要なら「出どころのページから予約できます」と添えます。
+- citations には、答えや文書に使った事実・数字の根拠の文を、ページからそのまま写して入れます（一字も変えない）。source はページの番号。`;
 
 const ChatAnswerSchema = z.object({
   reply: z.string(),
   citations: z.array(z.object({ source: z.number().int(), quote: z.string() })),
 });
+
+export const REVIEW_PROMPT = `あなたは、文書を相手に出す前に確かめる、きびしい編集者です。
+ユーザーの頼みを読み解いた結果（依頼の理解）と、下書きを渡します。下書きが頼みに本当に応えているかを確かめ、直した完成版を返します。
+
+確かめること:
+- 「ほしいもの」の形になっているか（抜き出しやメモではなく、完成した文書か）
+- 「範囲」の外のこと・「入れないこと」が混ざっていないか（混ざっていたら消す）
+- 「必ず入れること」と「構成」の見出しがすべてあるか
+- 表の行の形がそろっているか
+- 読む人に失礼のない、ていねいな文か
+決まり:
+- 下書きにない事実・数字を足しません。消す・並べ替える・言い回しを整えることだけをします。わからないところは【　】のままにします。
+- problems に見つけた問題を短く書き、revised に直した完成版の全文を書きます。問題がなければ problems は空、revised は下書きのまま。`;
+
+const ReviewSchema = z.object({ problems: z.array(z.string()), revised: z.string() });
 
 /** 会話で1回に使う検索語の数（Tavily の無料枠は月 1,000 回） */
 const MAX_QUERIES = 3;
@@ -229,12 +249,18 @@ function chatPrompt(input: ChatInput): string {
 export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promise<ChatReply> {
   const ask = deps.ask ?? generateJson;
   const search = deps.search ?? searchWeb;
+  // 1. 頼みを読み解く（と、Web がいらなければそのまま答える）
   const first = await ask(CHAT_PROMPT, chatPrompt(input), ChatSchema);
+  const u = first.understanding;
+  const understood = u.intent === 'document' || u.intent === 'question' ? u.goal.trim() || null : null;
   const eventText = first.event_text?.trim() || null;
   const queries = [...new Set(first.web_searches.map((q) => q.trim()).filter(Boolean))].slice(0, MAX_QUERIES);
-  if (queries.length === 0) return { reply: first.reply.trim() || 'すみません、うまく答えられませんでした。', sources: [], eventText };
+  if (queries.length === 0) {
+    const reply = first.reply.trim() || 'すみません、うまく答えられませんでした。';
+    return { reply: await review(ask, input, u, reply), sources: [], eventText, understood };
+  }
 
-  // 検索語ごとに調べ（同時に）、同じページは1つにまとめる
+  // 2. 検索語ごとに調べ（同時に）、同じページは1つにまとめる
   const results = await Promise.allSettled(queries.map((q) => search(q, PAGES_PER_QUERY)));
   const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
   const seen = new Set<string>();
@@ -251,13 +277,18 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
   if (pages.length === 0 && failed && results.every((r) => r.status === 'rejected')) throw failed.reason;
   const query = queries.join('」「');
   if (pages.length === 0) {
-    return { reply: `「${query}」で調べましたが、見つかりませんでした。`, sources: [], eventText };
+    return { reply: `「${query}」で調べましたが、見つかりませんでした。`, sources: [], eventText, understood };
   }
+
+  // 3. 依頼の理解に沿って、ページから答え（文書）を書く
   const answer = await ask(
     CHAT_ANSWER_PROMPT,
-    `${chatPrompt(input)}\n\n調べた言葉: 「${query}」\n\n見つけたページ:\n\n${pagesText(pages)}`,
+    `${chatPrompt(input)}\n\n依頼の理解:\n${describeUnderstanding(u)}\n\n調べた言葉: 「${query}」\n\n見つけたページ:\n\n${pagesText(pages)}`,
     ChatAnswerSchema,
   );
+  // 4. 文書なら、頼みに応えているかを確かめて直す
+  const reply = await review(ask, input, u, answer.reply.trim());
+
   // 根拠の文が本当にページにあるものだけを出どころにする
   const verified = new Map<string, { title: string; url: string }>();
   for (const c of answer.citations) {
@@ -266,10 +297,28 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
   }
   if (verified.size === 0) {
     return {
-      reply: `${answer.reply.trim()}\n\n※ 答えの根拠をページの文で確かめられませんでした。読んだページを直接見てください。`,
+      reply: `${reply}\n\n※ 答えの根拠をページの文で確かめられませんでした。読んだページを直接見てください。`,
       sources: pages.map((p) => ({ title: p.title, url: p.url })),
       eventText,
+      understood,
     };
   }
-  return { reply: answer.reply.trim(), sources: [...verified.values()], eventText };
+  return { reply, sources: [...verified.values()], eventText, understood };
+}
+
+/** 文書のときだけ、下書きが依頼の理解に応えているかを確かめ、直した版を返す（失敗したら下書きのまま） */
+async function review(ask: typeof generateJson, input: ChatInput, u: Understanding, draft: string): Promise<string> {
+  if (u.intent !== 'document' || !draft) return draft;
+  try {
+    const r = await ask(
+      REVIEW_PROMPT,
+      `${chatPrompt(input)}\n\n依頼の理解:\n${describeUnderstanding(u)}\n\n下書き:\n${draft}`,
+      ReviewSchema,
+    );
+    if (r.problems.length) console.log(`[chat] 見直しで直したこと: ${r.problems.join(' / ')}`);
+    return r.revised.trim() || draft;
+  } catch (e) {
+    console.warn('[chat] 見直しに失敗したので下書きのまま返します', e instanceof Error ? e.message : e);
+    return draft;
+  }
 }
