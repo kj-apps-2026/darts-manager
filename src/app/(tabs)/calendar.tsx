@@ -9,7 +9,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddButton } from '@/components/add-button';
 import { EventRow } from '@/components/event-row';
@@ -18,7 +18,8 @@ import { EmptyNote } from '@/components/screen';
 import { TabSwipe } from '@/components/tab-swipe';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTabBarSpace } from '@/hooks/use-tab-bar-space';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDayLabel, formatMonthLabel, toDateKey, weekdayLabels } from '@/lib/date';
 import { useEventStore } from '@/lib/event-store';
@@ -27,8 +28,6 @@ import { buildMonthList, monthIndexAt, monthIndexOf } from '@/lib/month-list';
 
 /** 今日の月から前後に何か月並べるか（10 年ずつ。画面に出る分だけ描くので重くならない） */
 const MONTHS_AROUND = 120;
-/** iPhone の下のタブ（浮いているバー）の、ホームバーより上の高さのめやす */
-const TAB_BAR_HEIGHT_IOS = 62;
 /** 下の「選んだ日の予定」欄の高さ（日付＋予定 1 件ほど。多いときは欄の中でスクロール） */
 const DAY_PANEL_HEIGHT = 145;
 
@@ -41,7 +40,6 @@ const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a
 export default function CalendarScreen() {
   const { events } = useEventStore();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const today = useMemo(() => new Date(), []);
   const [selected, setSelected] = useState(today);
   const layout = useMemo(
@@ -51,7 +49,7 @@ export default function CalendarScreen() {
   const [visibleIndex, setVisibleIndex] = useState(layout.centerIndex);
   const list = useRef<FlatList<Date>>(null);
   // 下のタブ（iPhone では浮いている）に予定の欄が隠れないよう、タブの高さ分を空ける
-  const tabSpace = Platform.OS === 'ios' ? insets.bottom + TAB_BAR_HEIGHT_IOS : BottomTabInset;
+  const tabSpace = useTabBarSpace();
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     // 見出しは「画面の上の方に来ている月」に合わせる
