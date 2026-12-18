@@ -156,6 +156,8 @@ export function EventForm({
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        // キーボードが出たら、その分だけ下を空けて、入力中の欄をキーボードの上まで自動で上げる（iPhone）
+        automaticallyAdjustKeyboardInsets
         // iPhone では見出し（ヘッダー）が透けて重なるので、その分だけ中身を下げる
         contentInsetAdjustmentBehavior="automatic">
         <TextInput
