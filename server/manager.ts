@@ -14,6 +14,7 @@ import {
   type CheckInJudgement,
   keepVerifiedOptions,
 } from '../src/lib/check-in.ts';
+import type { AttachmentPayload } from '../src/lib/attachments.ts';
 import type { ChatReply, ChatRole } from '../src/lib/manager-chat.ts';
 import { quoteInPage } from '../src/lib/web-lookup.ts';
 import { generateJson } from './llm.ts';
@@ -165,6 +166,8 @@ export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユ�
   例：スポンサー向けの年間戦績報告書なら「表題」「宛名」「報告者名と日付」「ごあいさつ」「総括（文章）」「大会別の戦績（表）」「成果と課題」「スポンサー様に関わる活動」「来季の目標」「結びのお礼」
 
 そのあと:
+- ユーザーが写真・PDF・テキストのファイルを添付したときは、その中身をよく読んで答えます（例：大会の要項から日時・締切・会場を読み取る、チラシやスクショの予定を予定に入れる、書類を要約する）。
+  添付から読み取った予定を入れてほしそうなときは event_text にその予定の文を入れます。添付に書いていないことは足しません。
 - 予定についての質問は、渡す予定一覧を見て答えます。一覧にないことは「入っていません」と言います。
 - 今の Web の情報がいるとき（上映時間・営業時間・料金・大会の情報・選手の戦績など）や、文書に必要な事実が会話や予定にないときは、
   web_searches に日本語の検索語を1〜3個入れ、reply は空にします。言い方や角度を変え、scope の人・大会・年を入れます。
@@ -206,7 +209,7 @@ export function describeUnderstanding(u: Understanding): string {
 }
 
 export const CHAT_ANSWER_PROMPT = `あなたは、ユーザー専属の「敏腕マネージャー」アリエスです。ユーザーの頼みを読み解いた結果（依頼の理解）と、Web で見つけたページを渡します。
-依頼の理解に沿って、ページに書いてあることだけで、日本語で答えます。
+依頼の理解に沿って、ページ（とユーザーが添付した写真・ファイル）に書いてあることだけで、日本語で答えます。
 
 決まり:
 - 依頼の理解の「ほしいもの」「範囲」「読む人」に合わせます。「入れないこと」は書きません。範囲の外の情報は、ページにあっても使いません。
@@ -254,18 +257,24 @@ export type ChatInput = {
   messages: { role: ChatRole; text: string }[];
   events: string;
   now: string;
+  /** 最後の話しかけに付いていた写真・ファイル */
+  files?: AttachmentPayload[];
 };
 
 function chatPrompt(input: ChatInput): string {
   const talk = input.messages.map((m) => `${m.role === 'user' ? 'ユーザー' : 'アリエス'}: ${m.text}`).join('\n');
-  return `今日: ${describeLocal(input.now)}\n\nユーザーの予定:\n${input.events}\n\nこれまでの会話:\n${talk}`;
+  const files = input.files?.length
+    ? `\n\nユーザーが最後の話しかけに添付したもの（この前に渡しています）: ${input.files.map((f) => `「${f.name}」`).join('、')}`
+    : '';
+  return `今日: ${describeLocal(input.now)}\n\nユーザーの予定:\n${input.events}\n\nこれまでの会話:\n${talk}${files}`;
 }
 
 export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promise<ChatReply> {
   const ask = deps.ask ?? generateJson;
   const search = deps.search ?? searchWeb;
   // 1. 頼みを読み解く（と、Web がいらなければそのまま答える）
-  const first = await ask(CHAT_PROMPT, chatPrompt(input), ChatSchema);
+  const files = input.files ?? [];
+  const first = await ask(CHAT_PROMPT, chatPrompt(input), ChatSchema, files);
   const u = first.understanding;
   const understood = u.intent === 'document' || u.intent === 'question' ? u.goal.trim() || null : null;
   const eventText = first.event_text?.trim() || null;
@@ -300,6 +309,7 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
     CHAT_ANSWER_PROMPT,
     `${chatPrompt(input)}\n\n依頼の理解:\n${describeUnderstanding(u)}\n\n調べた言葉: 「${query}」\n\n見つけたページ:\n\n${pagesText(pages)}`,
     ChatAnswerSchema,
+    files,
   );
   // 4. 文書なら、頼みに応えているかを確かめて直す
   const reply = await review(ask, input, u, answer.reply.trim());

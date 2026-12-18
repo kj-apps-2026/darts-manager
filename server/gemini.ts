@@ -5,6 +5,7 @@
 import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 
+import type { AttachmentPayload } from '../src/lib/attachments.ts';
 import { buildUserPrompt, type ParsedEvent, SYSTEM_PROMPT } from '../src/lib/nl-event.ts';
 import { ParsedEventSchema, ParseError, ProviderError } from './schema.ts';
 
@@ -23,7 +24,7 @@ let useThinkingLevel = true;
 async function generateWithRetry(
   client: GoogleGenAI,
   model: string,
-  contents: string,
+  contents: string | { role: 'user'; parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[] }[],
   systemInstruction = SYSTEM_PROMPT,
   responseJsonSchema: unknown = jsonSchema,
 ): Promise<string | undefined> {
@@ -64,6 +65,7 @@ export async function jsonWithGemini<T>(
   user: string,
   schema: z.ZodType<T>,
   precomputedJsonSchema?: unknown,
+  files: AttachmentPayload[] = [],
 ): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new ProviderError('GEMINI_API_KEY がありません', 500);
@@ -79,7 +81,19 @@ export async function jsonWithGemini<T>(
   }
   let raw: string | undefined;
   try {
-    raw = await generateWithRetry(client, model, user, system, responseSchema);
+    // 添付があれば、写真やファイルの中身（inlineData）を文の前に並べて渡す
+    const contents = files.length
+      ? [
+          {
+            role: 'user' as const,
+            parts: [
+              ...files.map((f) => ({ inlineData: { mimeType: f.mimeType, data: f.data } })),
+              { text: user },
+            ],
+          },
+        ]
+      : user;
+    raw = await generateWithRetry(client, model, contents, system, responseSchema);
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 429) throw new ProviderError('Gemini の無料枠の回数上限です', 429);

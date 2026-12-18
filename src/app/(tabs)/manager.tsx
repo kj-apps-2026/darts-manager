@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,12 +12,12 @@ import {
   type ScrollViewInstance,
   Share,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdSlot } from '@/components/ad-slot';
+import { ChatComposer, type ComposerSend } from '@/components/chat-composer';
 import { CheckInCard } from '@/components/check-in-card';
 import { TabSwipe } from '@/components/tab-swipe';
 import { ThemedText } from '@/components/themed-text';
@@ -27,7 +28,7 @@ import { useTabBarSpace } from '@/hooks/use-tab-bar-space';
 import { useTheme } from '@/hooks/use-theme';
 import { dueCheckIns } from '@/lib/check-in';
 import { useEventStore } from '@/lib/event-store';
-import { MAX_CHAT_TEXT, type ChatMessage } from '@/lib/manager-chat';
+import type { ChatMessage } from '@/lib/manager-chat';
 import { requestChat } from '@/lib/nl-client';
 
 /** 何を話せばいいか迷わないよう、押すだけで話しかけられる例 */
@@ -43,7 +44,6 @@ export default function ManagerScreen() {
   const { checkIn: focusId } = useLocalSearchParams<{ checkIn?: string }>();
   const { events, updateEvent } = useEventStore();
   const { messages, append, clear } = useChatHistory();
-  const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -67,14 +67,19 @@ export default function ManagerScreen() {
     return () => clearTimeout(t);
   }, [messages.length, sending, focusId]);
 
-  const send = async (raw: string) => {
+  const send = async (raw: string, attachments: ComposerSend['attachments'] = [], files: ComposerSend['files'] = []) => {
     const body = raw.trim();
-    if (!body || sending) return;
-    setText('');
-    const mine = append({ role: 'user', text: body });
+    if ((!body && files.length === 0) || sending) return false;
+    const mine = append({ role: 'user', text: body, ...(attachments.length ? { attachments } : {}) });
     setSending(true);
+    void reply(mine, files);
+    return true;
+  };
+  const sendComposed = (m: ComposerSend) => send(m.text, m.attachments, m.files);
+
+  const reply = async (mine: ChatMessage, files: ComposerSend['files']) => {
     try {
-      const reply = await requestChat([...messages, mine], events);
+      const reply = await requestChat([...messages, mine], events, files);
       append({
         role: 'manager',
         text: reply.reply,
@@ -145,44 +150,9 @@ export default function ManagerScreen() {
             ))}
           </ScrollView>
 
-          {/* 入力欄は Claude アプリと同じつくり：角丸の箱の中に、上に文字、下の段に左の＋と右の送信ボタン */}
+          {/* 入力欄は Claude アプリと同じつくりと働き（＋で写真・ファイル、マイクで音声入力） */}
           <View style={[styles.inputArea, { paddingBottom: keyboard ? Spacing.two : tabSpace + Spacing.two }]}>
-            <View style={[styles.composer, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="アリエスに話しかける"
-                placeholderTextColor={theme.textSecondary}
-                style={[styles.input, { color: theme.text }]}
-                maxLength={MAX_CHAT_TEXT}
-                multiline
-                accessibilityLabel="アリエスに話しかける"
-              />
-              <View style={styles.composerRow}>
-                <Pressable
-                  onPress={() => router.push('/event/new')}
-                  hitSlop={6}
-                  accessibilityRole="button"
-                  accessibilityLabel="予定を追加"
-                  style={({ pressed }) => [styles.plus, { borderColor: theme.border }, pressed && { opacity: 0.6 }]}>
-                  <ThemedText style={[styles.plusText, { color: theme.text }]}>＋</ThemedText>
-                </Pressable>
-                <Pressable
-                  onPress={() => send(text)}
-                  disabled={!text.trim() || sending}
-                  accessibilityRole="button"
-                  accessibilityLabel="送る"
-                  style={({ pressed }) => [
-                    styles.send,
-                    { backgroundColor: text.trim() && !sending ? theme.accent : theme.backgroundSelected },
-                    pressed && { opacity: 0.8 },
-                  ]}>
-                  <ThemedText style={[styles.sendText, { color: text.trim() && !sending ? theme.onAccent : theme.textSecondary }]}>
-                    ↑
-                  </ThemedText>
-                </Pressable>
-              </View>
-            </View>
+            <ChatComposer sending={sending} onSend={sendComposed} onAddEvent={() => router.push('/event/new')} />
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -191,7 +161,15 @@ export default function ManagerScreen() {
   );
 }
 
-function Bubble({ role, text, sources, eventText, failed, understood }: Pick<ChatMessage, 'role' | 'text'> & Partial<ChatMessage>) {
+function Bubble({
+  role,
+  text,
+  sources,
+  eventText,
+  failed,
+  understood,
+  attachments,
+}: Pick<ChatMessage, 'role' | 'text'> & Partial<ChatMessage>) {
   const theme = useTheme();
   const mine = role === 'user';
   return (
@@ -206,9 +184,24 @@ function Bubble({ role, text, sources, eventText, failed, understood }: Pick<Cha
           こう受け取りました：{understood}（違っていたら言い直してください）
         </ThemedText>
       )}
-      <ThemedText selectable style={{ color: mine ? theme.onAccent : failed ? theme.sunday : theme.text }}>
-        {text}
-      </ThemedText>
+      {attachments && attachments.length > 0 && (
+        <View style={styles.attached}>
+          {attachments.map((a, i) =>
+            a.kind === 'image' && a.uri ? (
+              <Image key={i} source={{ uri: a.uri }} style={styles.attachedImage} contentFit="cover" accessibilityLabel={a.name} />
+            ) : (
+              <ThemedText key={i} type="small" numberOfLines={1} style={{ color: mine ? theme.onAccent : theme.text }}>
+                📄 {a.name}
+              </ThemedText>
+            ),
+          )}
+        </View>
+      )}
+      {!!text && (
+        <ThemedText selectable style={{ color: mine ? theme.onAccent : failed ? theme.sunday : theme.text }}>
+          {text}
+        </ThemedText>
+      )}
       {!mine && !failed && text.length > 200 && (
         <Pressable onPress={() => Share.share({ message: text })} hitSlop={4} accessibilityRole="button">
           <ThemedText type="small" style={{ color: theme.accent }}>
@@ -258,23 +251,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   inputArea: { paddingHorizontal: Spacing.two, paddingTop: Spacing.one },
-  composer: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 24,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.two,
-    gap: Spacing.two,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  input: { fontSize: 16, lineHeight: 22, maxHeight: 132, padding: 0, minHeight: 22 },
-  composerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  plus: { width: 32, height: 32, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
-  plusText: { fontSize: 18, lineHeight: 22 },
-  send: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  sendText: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
+  attached: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
+  attachedImage: { width: 120, height: 120, borderRadius: 12 },
 });

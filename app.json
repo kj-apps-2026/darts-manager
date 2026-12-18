@@ -60,6 +60,20 @@
         {
           "locationWhenInUsePermission": "ホーム画面ウィジェットに、今いる場所の天気と気温を表示するために使います。"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "アリエスに見せる写真を選ぶために、写真ライブラリを使います。",
+          "cameraPermission": "アリエスに見せる写真を撮るために、カメラを使います。",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "アリエスに声で話しかける（音声入力）ために、マイクを使います。"
+        }
       ]
     ],
     "experiments": {

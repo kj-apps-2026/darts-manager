@@ -6,6 +6,7 @@
 import type { ParsedEvent } from '../src/lib/nl-event.ts';
 import type { z } from 'zod';
 
+import type { AttachmentPayload } from '../src/lib/attachments.ts';
 import { jsonWithClaude, parseWithClaude } from './claude.ts';
 import { jsonWithGemini, parseWithGemini } from './gemini.ts';
 
@@ -17,7 +18,12 @@ export function parseEventText(text: string, now: Date, timeZone: string): Promi
   return PROVIDER === 'claude' ? parseWithClaude(text, now, timeZone) : parseWithGemini(text, now, timeZone);
 }
 
-/** 決めた形（schema）の JSON を AI に返させる。締切の読み取りなどに使う */
-export function generateJson<T>(system: string, user: string, schema: z.ZodType<T>): Promise<T> {
-  return PROVIDER === 'claude' ? jsonWithClaude(system, user, schema) : jsonWithGemini(system, user, schema);
+/**
+ * 決めた形（schema）の JSON を AI に返させる。締切の読み取りなどに使う。
+ * files（写真・PDF・テキスト）を渡すと、AI がその中身も読む。
+ */
+export function generateJson<T>(system: string, user: string, schema: z.ZodType<T>, files: AttachmentPayload[] = []): Promise<T> {
+  return PROVIDER === 'claude'
+    ? jsonWithClaude(system, user, schema, files)
+    : jsonWithGemini(system, user, schema, undefined, files);
 }

@@ -2,6 +2,7 @@
  * マネージャー画面の会話の、アプリとサーバーで共通の部分（純粋な道具）。
  * 外部ライブラリを使わないので、node:test でそのまま試せる。
  */
+import { type AttachmentInfo, attachmentNote } from './attachments';
 import { Categories } from './categories';
 import { formatRange, parseLocal } from './date';
 import { formatDeadlineDate } from './deadlines';
@@ -21,6 +22,8 @@ export type ChatMessage = {
   eventText?: string;
   /** アリエスが読み解いた頼み */
   understood?: string;
+  /** 付けた写真・ファイル（名前と種類だけ。中身は端末に残さない） */
+  attachments?: AttachmentInfo[];
   /** うまく答えられなかったときのお知らせ（AI には送らない） */
   failed?: boolean;
 };
@@ -87,7 +90,8 @@ export function historyForServer(messages: ChatMessage[]): { role: ChatRole; tex
   return messages
     .filter((m) => !m.failed)
     .slice(-CHAT_HISTORY_LIMIT)
-    .map((m) => ({ role: m.role, text: m.text.slice(0, MAX_CHAT_TEXT) }));
+    .map((m) => ({ role: m.role, text: `${m.text.slice(0, MAX_CHAT_TEXT)}${attachmentNote(m.attachments)}`.trim() }))
+    .filter((m) => m.text);
 }
 
 export type ChatReply = {
