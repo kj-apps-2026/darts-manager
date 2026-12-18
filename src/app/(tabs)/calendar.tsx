@@ -22,7 +22,6 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTabBarSpace } from '@/hooks/use-tab-bar-space';
 import { useTheme } from '@/hooks/use-theme';
-import { withFeedAds } from '@/lib/ads';
 import { formatDayLabel, formatMonthLabel, toDateKey, weekdayLabels } from '@/lib/date';
 import { useEventStore } from '@/lib/event-store';
 import { eventsOnDay } from '@/lib/events';
@@ -111,6 +110,9 @@ export default function CalendarScreen() {
             </Pressable>
           </View>
 
+          {/* 広告枠（TimeTree と同じく、月の見出しのすぐ下）。× で閉じられる */}
+          <AdSlot slot="calendar-top" seed={today.getDate() + 1} />
+
           <View style={[styles.weekdays, { borderBottomColor: theme.border }]}>
             {weekdayLabels().map((label, i) => (
               <ThemedText
@@ -155,13 +157,7 @@ export default function CalendarScreen() {
               {selectedEvents.length === 0 ? (
                 <EmptyNote>予定はありません。右下の＋から追加できます</EmptyNote>
               ) : (
-                withFeedAds(selectedEvents).map((entry) =>
-                  entry.kind === 'ad' ? (
-                    <AdSlot key={`ad-${entry.position}`} slot="feed" seed={selected.getDate() + entry.position} />
-                  ) : (
-                    <EventRow key={entry.item.id} event={entry.item} />
-                  ),
-                )
+                selectedEvents.map((e) => <EventRow key={e.id} event={e} />)
               )}
             </ScrollView>
           </View>

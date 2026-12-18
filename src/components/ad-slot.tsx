@@ -1,64 +1,187 @@
+import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { adsEnabled, AdSizeHeights, AdSlotSizes, pickHouseAd, type AdSlotId } from '@/lib/ads';
+import { AdImageRatio, adsEnabled, AdSlotSizes, pickHouseAd, type AdSlotId, type HouseAd } from '@/lib/ads';
+
+/** × で閉じたバナー。アプリを開き直すまで出さない */
+const closedSlots = new Set<AdSlotId>();
 
 /**
- * 広告枠。場所（slot）ごとに決まった大きさで場所を空け、今は自社サービスの告知を出す。
+ * 広告枠。位置は TimeTree と同じ（予定表の上のバナー、今日の画面の下の大きな枠）。
+ * 今は自社サービス（プロダーツマップ・Dartrip）の告知を出す。
  * AdMob や純広告に切り替えるときは、この部品の中身だけを差し替える（画面側は変えない）。
  */
 export function AdSlot({ slot, seed = 0 }: { slot: AdSlotId; seed?: number }) {
-  const theme = useTheme();
-  const size = AdSlotSizes[slot];
-  if (!size || !adsEnabled()) return null;
+  const [closed, setClosed] = useState(() => closedSlots.has(slot));
+  if (closed || !adsEnabled()) return null;
   const ad = pickHouseAd(seed);
   if (!ad) return null;
-  const isBanner = size === 'banner';
+  const open = () => WebBrowser.openBrowserAsync(ad.url);
 
+  if (AdSlotSizes[slot] === 'banner') {
+    return (
+      <Banner
+        ad={ad}
+        onPress={open}
+        onClose={() => {
+          closedSlots.add(slot);
+          setClosed(true);
+        }}
+      />
+    );
+  }
+  return <Large ad={ad} onPress={open} />;
+}
+
+function PrBadge() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.pr, { backgroundColor: theme.backgroundSelected }]}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.prText}>
+        PR
+      </ThemedText>
+    </View>
+  );
+}
+
+/** 画像がまだないときに、広告主の色と名前で埋める */
+function Placeholder({ ad, compact }: { ad: HouseAd; compact?: boolean }) {
+  return (
+    <View style={[styles.placeholder, { backgroundColor: ad.color }]}>
+      <ThemedText style={[compact ? styles.placeholderSmall : styles.placeholderLarge, { color: '#fff' }]} numberOfLines={1}>
+        {ad.title}
+      </ThemedText>
+    </View>
+  );
+}
+
+function Banner({ ad, onPress, onClose }: { ad: HouseAd; onPress: () => void; onClose: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.banner, { backgroundColor: theme.background, borderColor: theme.border }]}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="link"
+        accessibilityLabel={`PR ${ad.title}。${ad.body}`}
+        style={({ pressed }) => [styles.bannerPress, pressed && styles.pressed]}>
+        {ad.bannerImage ? (
+          <Image source={ad.bannerImage} style={[styles.bannerImage, { aspectRatio: AdImageRatio.banner }]} contentFit="cover" />
+        ) : (
+          <>
+            <View style={styles.bannerThumb}>
+              <Placeholder ad={ad} compact />
+            </View>
+            <View style={styles.bannerBody}>
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {ad.title}
+              </ThemedText>
+              <View style={styles.bannerLine}>
+                <PrBadge />
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.flex}>
+                  {ad.body}
+                </ThemedText>
+              </View>
+            </View>
+          </>
+        )}
+      </Pressable>
+      {ad.bannerImage && (
+        <View style={styles.bannerPr}>
+          <PrBadge />
+        </View>
+      )}
+      <Pressable
+        onPress={onClose}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="広告を閉じる"
+        style={[styles.close, { backgroundColor: theme.text }]}>
+        <ThemedText style={[styles.closeText, { color: theme.background }]}>×</ThemedText>
+      </Pressable>
+    </View>
+  );
+}
+
+function Large({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
+  const theme = useTheme();
   return (
     <Pressable
-      onPress={() => WebBrowser.openBrowserAsync(ad.url)}
+      onPress={onPress}
       accessibilityRole="link"
       accessibilityLabel={`PR ${ad.title}。${ad.body}`}
-      style={({ pressed }) => [
-        styles.slot,
-        { height: AdSizeHeights[size], backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        pressed && styles.pressed,
-      ]}>
-      <View style={[styles.bar, { backgroundColor: ad.color }]} />
-      <View style={styles.body}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {ad.title}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={isBanner ? 1 : 2}>
-          {ad.body}
-        </ThemedText>
+      style={({ pressed }) => [styles.large, { borderTopColor: theme.border }, pressed && styles.pressed]}>
+      <View style={styles.largeHead}>
+        <View style={[styles.avatar, { backgroundColor: ad.color }]} />
+        <ThemedText type="smallBold">{ad.title}</ThemedText>
+        <PrBadge />
       </View>
-      <View style={[styles.pr, { borderColor: theme.textSecondary }]}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.prText}>
-          PR
-        </ThemedText>
+      <View style={{ aspectRatio: AdImageRatio.large }}>
+        {ad.largeImage ? (
+          <Image source={ad.largeImage} style={styles.fill} contentFit="cover" />
+        ) : (
+          <Placeholder ad={ad} />
+        )}
+      </View>
+      <View style={styles.largeFoot}>
+        <View style={styles.flex}>
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {ad.title}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+            {ad.body}
+          </ThemedText>
+        </View>
+        <View style={[styles.cta, { backgroundColor: theme.text }]}>
+          <ThemedText type="smallBold" style={{ color: theme.background }}>
+            詳しく見る
+          </ThemedText>
+        </View>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  slot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
+  flex: { flex: 1 },
+  fill: { width: '100%', height: '100%' },
+  pressed: { opacity: 0.7 },
+  pr: { borderRadius: Spacing.one, paddingHorizontal: Spacing.one + 2 },
+  prText: { fontSize: 10, lineHeight: 16, fontWeight: 700 },
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.two },
+  placeholderSmall: { fontSize: 11, lineHeight: 14, fontWeight: 700 },
+  placeholderLarge: { fontSize: 28, lineHeight: 36, fontWeight: 800 },
+  banner: {
+    marginHorizontal: Spacing.three,
+    marginVertical: Spacing.two,
     borderRadius: Spacing.three,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
-  pressed: { opacity: 0.7 },
-  bar: { width: 6, height: '60%', borderRadius: 3 },
-  body: { flex: 1, gap: Spacing.half },
-  pr: { borderWidth: 1, borderRadius: Spacing.one, paddingHorizontal: Spacing.one, alignSelf: 'flex-start', marginTop: Spacing.two },
-  prText: { fontSize: 10, lineHeight: 14, fontWeight: 600 },
+  bannerPress: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 64 },
+  bannerImage: { width: '100%' },
+  bannerThumb: { width: 96, alignSelf: 'stretch' },
+  bannerBody: { flex: 1, gap: Spacing.one, paddingRight: Spacing.five },
+  bannerLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  bannerPr: { position: 'absolute', left: Spacing.two, bottom: Spacing.two },
+  close: {
+    position: 'absolute',
+    top: Spacing.two,
+    right: Spacing.two,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeText: { fontSize: 14, lineHeight: 16, fontWeight: 700 },
+  large: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: Spacing.four, marginHorizontal: -Spacing.three },
+  largeHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three },
+  avatar: { width: 28, height: 28, borderRadius: 14 },
+  largeFoot: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
+  cta: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two + 2, borderRadius: Spacing.two },
 });

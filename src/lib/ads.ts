@@ -8,41 +8,41 @@
  * 広告・PR の表示には必ず「PR」と付ける。アリエスの会話・確認・入力画面・ウィジェットには枠を置かない。
  */
 
-/** アプリの中の広告枠。場所ごとに 1 つの名前を持つ */
+/** アプリの中の広告枠。位置は TimeTree と同じ（KJ さん決定 2026-12-19） */
 export type AdSlotId =
-  /** 今日の画面の上部バナー（起動直後にいちばん多くの人に届く枠） */
-  | 'today-top'
-  /** 予定の一覧の途中に挟む枠（予定 FEED_AD_EVERY 件ごとに 1 つ） */
-  | 'feed'
-  /** 予定の詳細画面の下の枠（将来は 1 社だけに売る独占枠） */
-  | 'event-detail'
-  /** 予定表の日付マスの上に出す小さなアイコン（純広告専用。今は何も出さない） */
-  | 'calendar-day-icon';
+  /** 予定表の月の見出しのすぐ下のバナー（× で閉じられる） */
+  | 'calendar-top'
+  /** 今日の画面のいちばん下の大きな枠（TimeTree の日付画面の下と同じ） */
+  | 'today-bottom';
 
-/** 枠の形。banner = 細長い帯、card = 予定カードと同じくらいの大きさ */
-export type AdSize = 'banner' | 'card';
+/** 枠の形。banner = 細長い帯、large = 画像の大きな枠 */
+export type AdSize = 'banner' | 'large';
 
-export const AdSlotSizes: Record<AdSlotId, AdSize | null> = {
-  'today-top': 'banner',
-  feed: 'card',
-  'event-detail': 'card',
-  // 場所だけ確保。中身は純広告が入るまで出さない
-  'calendar-day-icon': null,
+export const AdSlotSizes: Record<AdSlotId, AdSize> = {
+  'calendar-top': 'banner',
+  'today-bottom': 'large',
 };
 
-/** 枠の高さ（pt）。広告の画像を作るときもこの高さに合わせる */
-export const AdSizeHeights: Record<AdSize, number> = { banner: 56, card: 96 };
+/**
+ * 広告画像の縦横比（横 ÷ 縦）。広告の画像はこの比率で作る。
+ * banner は 横 1200 × 縦 300（4:1）、large は 横 1200 × 縦 628（約 1.91:1、AdMob や SNS 広告と同じ比率）
+ */
+export const AdImageRatio: Record<AdSize, number> = { banner: 4, large: 1200 / 628 };
 
 export type HouseAd = {
   id: string;
-  /** 大きく出す名前 */
+  /** 広告主の名前 */
   title: string;
   /** 1 行の説明 */
   body: string;
   /** タップしたときに開くページ */
   url: string;
-  /** 左の色の帯 */
+  /** 画像がまだないときの色 */
   color: string;
+  /** バナー画像（4:1）。require('…png') で渡す。ないときは文字で出す */
+  bannerImage?: number;
+  /** 大きな枠の画像（1200×628）。ないときは文字で出す */
+  largeImage?: number;
 };
 
 /** 本物の広告が入るまで枠に出す、自社サービスの告知 */
@@ -63,36 +63,14 @@ export const HouseAds: readonly HouseAd[] = [
   },
 ];
 
-/** 予定の一覧で、何件ごとに広告を 1 つ挟むか */
-export const FEED_AD_EVERY = 5;
-
 /**
- * 告知を順番に出す。seed（日付や位置）が変わると次の告知になる。
- * 同じ画面の中では同じ seed なら同じ告知が出るので、画面がちらつかない。
+ * 告知を順番に出す。seed（日付など）が変わると次の告知になる。
+ * 同じ seed なら同じ告知が出るので、画面がちらつかない。
  */
 export function pickHouseAd(seed: number, ads: readonly HouseAd[] = HouseAds): HouseAd | null {
   if (ads.length === 0) return null;
   const i = ((Math.trunc(seed) % ads.length) + ads.length) % ads.length;
   return ads[i];
-}
-
-export type FeedEntry<T> = { kind: 'item'; item: T } | { kind: 'ad'; position: number };
-
-/**
- * 一覧の every 件ごとに広告を挟む。最後の項目の後ろには付けない
- * （予定が少ない人には広告が出ず、一覧が広告で終わらない）。
- */
-export function withFeedAds<T>(items: readonly T[], every: number = FEED_AD_EVERY): FeedEntry<T>[] {
-  const out: FeedEntry<T>[] = [];
-  let ads = 0;
-  items.forEach((item, i) => {
-    out.push({ kind: 'item', item });
-    const count = i + 1;
-    if (every > 0 && count % every === 0 && count < items.length) {
-      out.push({ kind: 'ad', position: ads++ });
-    }
-  });
-  return out;
 }
 
 /**

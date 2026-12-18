@@ -1,7 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
-import { AdSlot } from '@/components/ad-slot';
 import { EventForm } from '@/components/event-form';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -36,12 +35,6 @@ export default function EditEventScreen() {
           router.back();
           deleteEvent(event.id);
         }}
-        footer={
-          <ThemedView style={styles.ad}>
-            {/* 予定の詳細の広告枠（将来は 1 社だけに売る独占枠）。入力の邪魔にならないよう、削除ボタンより下に置く */}
-            <AdSlot slot="event-detail" seed={event.id.length} />
-          </ThemedView>
-        }
       />
     </>
   );
@@ -49,5 +42,4 @@ export default function EditEventScreen() {
 
 const styles = StyleSheet.create({
   missing: { flex: 1, padding: Spacing.four },
-  ad: { marginTop: Spacing.four },
 });

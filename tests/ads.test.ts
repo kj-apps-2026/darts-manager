@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { adsEnabled, HouseAds, pickHouseAd, withFeedAds } from '../src/lib/ads';
+import { AdImageRatio, adsEnabled, HouseAds, pickHouseAd } from '../src/lib/ads';
 
 describe('pickHouseAd', () => {
   it('rotates through the house ads and wraps around', () => {
@@ -19,24 +19,10 @@ describe('pickHouseAd', () => {
   });
 });
 
-describe('withFeedAds', () => {
-  const kinds = (n: number, every = 5) => withFeedAds(Array.from({ length: n }, (_, i) => i), every).map((e) => e.kind);
-  it('adds no ad to a short list', () => {
-    assert.deepEqual(kinds(3), ['item', 'item', 'item']);
-  });
-  it('never ends the list with an ad', () => {
-    assert.equal(kinds(5).at(-1), 'item');
-    assert.ok(!kinds(5).includes('ad'));
-  });
-  it('puts one ad after every 5 items', () => {
-    const k = kinds(11);
-    assert.equal(k.filter((x) => x === 'ad').length, 2);
-    assert.equal(k[5], 'ad');
-    assert.equal(k[11], 'ad');
-  });
-  it('numbers ads in order', () => {
-    const ads = withFeedAds(Array.from({ length: 16 }, (_, i) => i), 5).filter((e) => e.kind === 'ad');
-    assert.deepEqual(ads.map((a) => (a.kind === 'ad' ? a.position : -1)), [0, 1, 2]);
+describe('AdImageRatio', () => {
+  it('uses 4:1 banners and 1200x628 large images', () => {
+    assert.equal(AdImageRatio.banner, 4);
+    assert.ok(Math.abs(AdImageRatio.large - 1.91) < 0.01);
   });
 });
 
