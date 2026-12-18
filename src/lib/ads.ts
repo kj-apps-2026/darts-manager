@@ -39,27 +39,26 @@ export type HouseAd = {
   url: string;
   /** 画像がまだないときの色 */
   color: string;
-  /** バナー画像（4:1）。require('…png') で渡す。ないときは文字で出す */
-  bannerImage?: number;
-  /** 大きな枠の画像（1200×628）。ないときは文字で出す */
-  largeImage?: number;
 };
 
-/** 本物の広告が入るまで枠に出す、自社サービスの告知 */
+/**
+ * 本物の広告が入るまで枠に出す、自社サービスの告知。
+ * 画像は src/components/ad-images.ts（各サイトの OG 画像とアイコンから作った。assets/ads/）。
+ */
 export const HouseAds: readonly HouseAd[] = [
   {
     id: 'pdm',
-    title: 'プロダーツマップ',
-    body: 'お店・選手・イベントを地図で探す',
+    title: 'ProDartsMap',
+    body: 'プロのホームショップと大会会場を地図で探す',
     url: 'https://prodartsmap.jp',
-    color: '#16213E',
+    color: '#0A2A66',
   },
   {
     id: 'dartrip',
     title: 'Dartrip',
-    body: '遠征の宿・移動・締切をまとめて管理',
+    body: '勝負の日まで、遠征を整える。宿・移動・経費を仲間と共有',
     url: 'https://dartrip.app',
-    color: '#0D74CE',
+    color: '#0F131B',
   },
 ];
 

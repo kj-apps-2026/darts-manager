@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { HouseAdImages } from '@/components/ad-images';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -69,8 +70,8 @@ function Banner({ ad, onPress, onClose }: { ad: HouseAd; onPress: () => void; on
         accessibilityRole="link"
         accessibilityLabel={`PR ${ad.title}。${ad.body}`}
         style={({ pressed }) => [styles.bannerPress, pressed && styles.pressed]}>
-        {ad.bannerImage ? (
-          <Image source={ad.bannerImage} style={[styles.bannerImage, { aspectRatio: AdImageRatio.banner }]} contentFit="cover" />
+        {HouseAdImages[ad.id]?.banner ? (
+          <Image source={HouseAdImages[ad.id]?.banner} style={[styles.bannerImage, { aspectRatio: AdImageRatio.banner }]} contentFit="cover" />
         ) : (
           <>
             <View style={styles.bannerThumb}>
@@ -90,7 +91,7 @@ function Banner({ ad, onPress, onClose }: { ad: HouseAd; onPress: () => void; on
           </>
         )}
       </Pressable>
-      {ad.bannerImage && (
+      {HouseAdImages[ad.id]?.banner && (
         <View style={styles.bannerPr}>
           <PrBadge />
         </View>
@@ -116,13 +117,17 @@ function Large({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
       accessibilityLabel={`PR ${ad.title}。${ad.body}`}
       style={({ pressed }) => [styles.large, { borderTopColor: theme.border }, pressed && styles.pressed]}>
       <View style={styles.largeHead}>
-        <View style={[styles.avatar, { backgroundColor: ad.color }]} />
+        {HouseAdImages[ad.id]?.icon ? (
+          <Image source={HouseAdImages[ad.id]?.icon} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, { backgroundColor: ad.color }]} />
+        )}
         <ThemedText type="smallBold">{ad.title}</ThemedText>
         <PrBadge />
       </View>
       <View style={{ aspectRatio: AdImageRatio.large }}>
-        {ad.largeImage ? (
-          <Image source={ad.largeImage} style={styles.fill} contentFit="cover" />
+        {HouseAdImages[ad.id]?.large ? (
+          <Image source={HouseAdImages[ad.id]?.large} style={styles.fill} contentFit="cover" />
         ) : (
           <Placeholder ad={ad} />
         )}
