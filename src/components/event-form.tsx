@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
+import { KeyboardScrollView } from '@/components/keyboard-scroll-view';
 import { ThemedView } from '@/components/themed-view';
 import { WebLookupCard } from '@/components/web-lookup-card';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -153,11 +154,9 @@ export function EventForm({
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView
+      <KeyboardScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        // キーボードが出たら、その分だけ下を空けて、入力中の欄をキーボードの上まで自動で上げる（iPhone）
-        automaticallyAdjustKeyboardInsets
         // iPhone では見出し（ヘッダー）が透けて重なるので、その分だけ中身を下げる
         contentInsetAdjustmentBehavior="automatic">
         <TextInput
@@ -358,7 +357,7 @@ export function EventForm({
             </ThemedText>
           </Pressable>
         )}
-      </ScrollView>
+      </KeyboardScrollView>
     </ThemedView>
   );
 }
