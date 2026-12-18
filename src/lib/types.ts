@@ -1,3 +1,5 @@
+import type { CheckIn } from './check-in';
+
 export type CategoryId =
   | 'tournament'
   | 'appearance'
@@ -46,6 +48,8 @@ export type CalendarEvent = {
   memo?: string;
   /** 締切。なければ空か undefined */
   deadlines?: Deadline[];
+  /** マネージャーからの声かけ（AI が「前もって決めることがある」と判断した予定だけ） */
+  checkIn?: CheckIn;
   createdAt: string;
   updatedAt: string;
 };

@@ -29,6 +29,9 @@ export default function AppTabs() {
           <TabTrigger name="review" href="/review" asChild>
             <TabButton>確認</TabButton>
           </TabTrigger>
+          <TabTrigger name="manager" href="/manager" asChild>
+            <TabButton>マネージャー</TabButton>
+          </TabTrigger>
         </CustomTabList>
       </TabList>
     </Tabs>
