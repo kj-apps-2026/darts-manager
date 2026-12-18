@@ -10,6 +10,7 @@ import {
   Pressable,
   ScrollView,
   type ScrollViewInstance,
+  Share,
   StyleSheet,
   TextInput,
   View,
@@ -80,6 +81,7 @@ export default function ManagerScreen() {
         text: reply.reply,
         ...(reply.sources.length ? { sources: reply.sources } : {}),
         ...(reply.eventText ? { eventText: reply.eventText } : {}),
+        ...(reply.understood ? { understood: reply.understood } : {}),
       });
     } catch (e) {
       append({ role: 'manager', text: e instanceof Error ? e.message : 'うまく答えられませんでした', failed: true });
@@ -191,7 +193,7 @@ export default function ManagerScreen() {
   );
 }
 
-function Bubble({ role, text, sources, eventText, failed }: Pick<ChatMessage, 'role' | 'text'> & Partial<ChatMessage>) {
+function Bubble({ role, text, sources, eventText, failed, understood }: Pick<ChatMessage, 'role' | 'text'> & Partial<ChatMessage>) {
   const theme = useTheme();
   const mine = role === 'user';
   return (
@@ -201,9 +203,21 @@ function Bubble({ role, text, sources, eventText, failed }: Pick<ChatMessage, 'r
         mine ? styles.right : styles.left,
         { backgroundColor: mine ? theme.accent : theme.backgroundElement },
       ]}>
+      {understood && (
+        <ThemedText type="small" themeColor="textSecondary">
+          こう受け取りました：{understood}（違っていたら言い直してください）
+        </ThemedText>
+      )}
       <ThemedText selectable style={{ color: mine ? theme.onAccent : failed ? theme.sunday : theme.text }}>
         {text}
       </ThemedText>
+      {!mine && !failed && text.length > 200 && (
+        <Pressable onPress={() => Share.share({ message: text })} hitSlop={4} accessibilityRole="button">
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            コピー・共有する
+          </ThemedText>
+        </Pressable>
+      )}
       {sources?.map((s) => (
         <Pressable key={s.url} onPress={() => WebBrowser.openBrowserAsync(s.url)} hitSlop={4}>
           <ThemedText type="small" style={{ color: theme.accent }} numberOfLines={1}>

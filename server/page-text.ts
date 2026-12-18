@@ -9,13 +9,26 @@ export function looksGarbled(text: string): boolean {
   return bad >= 10 && bad / Math.max(text.length, 1) > 0.01;
 }
 
+/** サイトが使う、TextDecoder が知らない名前を、知っている名前に直す（例 PHP の "SJIS-win"） */
+const CHARSET_ALIASES: Record<string, string> = {
+  'sjis-win': 'shift_jis',
+  sjis: 'shift_jis',
+  cp932: 'shift_jis',
+  ms932: 'shift_jis',
+  'x-sjis': 'shift_jis',
+  'windows-31j': 'shift_jis',
+  'eucjp-win': 'euc-jp',
+  eucjp: 'euc-jp',
+  'cp51932': 'euc-jp',
+};
+
 /** 文字コードの名前を探す。HTTP の content-type、なければ HTML の <meta charset> */
 export function detectCharset(contentType: string | null, head: Uint8Array): string {
   const fromHeader = /charset=["']?([\w-]+)/i.exec(contentType ?? '')?.[1];
-  if (fromHeader) return fromHeader.toLowerCase();
-  const ascii = new TextDecoder('latin1').decode(head.subarray(0, 4096));
+  const ascii = fromHeader ? '' : new TextDecoder('latin1').decode(head.subarray(0, 4096));
   const fromMeta = /<meta[^>]+charset=["']?([\w-]+)/i.exec(ascii)?.[1];
-  return (fromMeta ?? 'utf-8').toLowerCase();
+  const name = (fromHeader ?? fromMeta ?? 'utf-8').toLowerCase();
+  return CHARSET_ALIASES[name] ?? name;
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };

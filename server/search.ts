@@ -7,8 +7,11 @@ import { ProviderError } from './schema.ts';
 
 export type SearchPage = { title: string; url: string; text: string };
 
+/** これより短い中身は「抜き出しだけ」とみなし、ページを直接開いて読み直す */
+const SHORT_TEXT = 500;
+
 /** 1ページあたり AI に渡す文字の上限（長すぎると AI の無料枠を早く使い切る） */
-const MAX_PAGE_CHARS = 12_000;
+const MAX_PAGE_CHARS = 20_000;
 
 export async function searchWeb(query: string, maxPages = 3, fetcher: typeof fetch = fetch): Promise<SearchPage[]> {
   const key = process.env.TAVILY_API_KEY;
@@ -47,12 +50,15 @@ export async function searchWeb(query: string, maxPages = 3, fetcher: typeof fet
     }))
     .filter((p) => p.text.length > 0)
     .slice(0, maxPages);
-  // 文字化けしたページ（古い文字コードの日本語サイト）は、直接開いて読み直す
+  // 文字化けしたページ（古い文字コードの日本語サイト）や、中身が短い抜き出ししか来なかったページは、
+  // サーバーが直接開いて全文を読み直す（成績の表などは抜き出しに入らないため）
   return Promise.all(
     pages.map(async (p) => {
-      if (!looksGarbled(p.text)) return { ...p, text: p.text.slice(0, MAX_PAGE_CHARS) };
+      const garbled = looksGarbled(p.text);
+      if (!garbled && p.text.length >= SHORT_TEXT) return { ...p, text: p.text.slice(0, MAX_PAGE_CHARS) };
       const fixed = await fetchPageText(p.url, fetcher);
-      return { ...p, text: (fixed ?? p.text).slice(0, MAX_PAGE_CHARS) };
+      const better = fixed && (garbled || fixed.length > p.text.length) ? fixed : p.text;
+      return { ...p, text: better.slice(0, MAX_PAGE_CHARS) };
     }),
   );
 }
