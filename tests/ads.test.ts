@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { AdImageRatio, adsEnabled, AdSlotSizes, HouseAds, pickHouseAd } from '../src/lib/ads';
+import { AdImageRatio, adsEnabled, AdSlotSizes, isAdTap, HouseAds, pickHouseAd } from '../src/lib/ads';
 
 describe('pickHouseAd', () => {
   it('rotates through the house ads and wraps around', () => {
@@ -37,5 +37,14 @@ describe('adsEnabled', () => {
   it('hides ads for premium members only', () => {
     assert.equal(adsEnabled(), true);
     assert.equal(adsEnabled(true), false);
+  });
+});
+
+describe('isAdTap', () => {
+  it('opens the ad only when the finger stayed put', () => {
+    assert.equal(isAdTap({ x: 100, y: 100 }, { x: 104, y: 97 }), true);
+    assert.equal(isAdTap({ x: 100, y: 100 }, { x: 160, y: 102 }), false);
+    assert.equal(isAdTap({ x: 100, y: 100 }, { x: 100, y: 130 }), false);
+    assert.equal(isAdTap(null, { x: 0, y: 0 }), false);
   });
 });

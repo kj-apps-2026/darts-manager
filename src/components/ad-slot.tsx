@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { HouseAdImages } from '@/components/ad-images';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { AdImageRatio, adsEnabled, AdSlotSizes, pickHouseAd, type AdSlotId, type HouseAd } from '@/lib/ads';
+import { AdImageRatio, adsEnabled, AdSlotSizes, isAdTap, pickHouseAd, type AdSlotId, type HouseAd } from '@/lib/ads';
 
 /** × で閉じたバナー。アプリを開き直すまで出さない */
 const closedSlots = new Set<AdSlotId>();
@@ -41,6 +41,23 @@ export function AdSlot({ slot, seed = 0 }: { slot: AdSlotId; seed?: number }) {
   return <Rectangle ad={ad} onPress={open} />;
 }
 
+/**
+ * 広告を開くのは、指をほとんど動かさずに離したときだけ。
+ * 横にはらってタブを移るときや、スクロールの途中で広告が開かないようにする。
+ */
+function useAdPress(open: () => void) {
+  const start = useRef<{ x: number; y: number } | null>(null);
+  return {
+    onPressIn: (e: GestureResponderEvent) => {
+      start.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+    },
+    onPress: (e: GestureResponderEvent) => {
+      if (isAdTap(start.current, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })) open();
+      start.current = null;
+    },
+  };
+}
+
 function PrBadge() {
   const theme = useTheme();
   return (
@@ -64,11 +81,12 @@ function Placeholder({ ad, compact }: { ad: HouseAd; compact?: boolean }) {
 }
 
 function Banner({ ad, onPress, onClose }: { ad: HouseAd; onPress: () => void; onClose: () => void }) {
+  const press = useAdPress(onPress);
   const theme = useTheme();
   return (
     <View style={[styles.banner, { backgroundColor: theme.background, borderColor: theme.border }]}>
       <Pressable
-        onPress={onPress}
+        {...press}
         accessibilityRole="link"
         accessibilityLabel={`PR ${ad.title}。${ad.body}`}
         style={({ pressed }) => [styles.bannerPress, pressed && styles.pressed]}>
@@ -112,10 +130,11 @@ function Banner({ ad, onPress, onClose }: { ad: HouseAd; onPress: () => void; on
 
 /** 大きいバナー（320×100）。画像だけを角丸で出し、左下に PR を付ける */
 function LargeBanner({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
+  const press = useAdPress(onPress);
   const image = HouseAdImages[ad.id]?.largeBanner;
   return (
     <Pressable
-      onPress={onPress}
+      {...press}
       accessibilityRole="link"
       accessibilityLabel={`PR ${ad.title}。${ad.body}`}
       style={({ pressed }) => [styles.largeBanner, { aspectRatio: AdImageRatio.largeBanner }, pressed && styles.pressed]}>
@@ -142,11 +161,12 @@ function AdVideo({ source }: { source: number }) {
 }
 
 function Rectangle({ ad, onPress }: { ad: HouseAd; onPress: () => void }) {
+  const press = useAdPress(onPress);
   const theme = useTheme();
   const images = HouseAdImages[ad.id];
   return (
     <Pressable
-      onPress={onPress}
+      {...press}
       accessibilityRole="link"
       accessibilityLabel={`PR ${ad.title}。${ad.body}`}
       style={({ pressed }) => [styles.large, { borderTopColor: theme.border }, pressed && styles.pressed]}>

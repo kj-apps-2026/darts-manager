@@ -94,3 +94,15 @@ export function pickHouseAd(seed: number, ads: readonly HouseAd[] = HouseAds): H
 export function adsEnabled(isPremium: boolean = false): boolean {
   return !isPremium;
 }
+
+/** 指がこれ以上動いたら「タップ」ではなく「はらい・スクロール」とみなす（pt） */
+export const AD_TAP_SLOP = 10;
+
+/**
+ * 指を置いた位置と離した位置から、広告を開いてよい「タップ」かを判定する。
+ * 横にはらってタブを移るときに、広告が開いてしまわないようにする。
+ */
+export function isAdTap(start: { x: number; y: number } | null, end: { x: number; y: number }): boolean {
+  if (!start) return false;
+  return Math.abs(end.x - start.x) <= AD_TAP_SLOP && Math.abs(end.y - start.y) <= AD_TAP_SLOP;
+}
