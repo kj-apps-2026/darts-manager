@@ -30,7 +30,7 @@ export default function AppTabs() {
             <TabButton>確認</TabButton>
           </TabTrigger>
           <TabTrigger name="manager" href="/manager" asChild>
-            <TabButton>マネージャー</TabButton>
+            <TabButton>アリエス</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -59,7 +59,7 @@ export function CustomTabList(props: TabListProps) {
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
         <ThemedText type="smallBold" style={styles.brandText}>
-          ダーツマネージャー
+          A.R.I.E.S.
         </ThemedText>
 
         {props.children}

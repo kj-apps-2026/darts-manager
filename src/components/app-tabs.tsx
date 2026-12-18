@@ -33,7 +33,7 @@ export default function AppTabs() {
         {reviewCount > 0 && <NativeTabs.Trigger.Badge>{String(reviewCount)}</NativeTabs.Trigger.Badge>}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="manager">
-        <NativeTabs.Trigger.Label>マネージャー</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>アリエス</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} md="forum" />
         {checkInCount > 0 && <NativeTabs.Trigger.Badge>{String(checkInCount)}</NativeTabs.Trigger.Badge>}
       </NativeTabs.Trigger>

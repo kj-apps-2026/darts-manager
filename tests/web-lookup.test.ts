@@ -134,6 +134,8 @@ describe('searchWeb (Tavily, with fake fetch)', () => {
     assert.equal(sent!.auth, 'Bearer tvly-test');
     assert.equal(sent!.body.query, 'PERFECT 横浜');
     assert.equal(sent!.body.include_raw_content, 'text');
+    // basic だと人名の検索で辞書や動画ばかり返るので advanced
+    assert.equal(sent!.body.search_depth, 'advanced');
     assert.deepEqual(
       pages.map((p) => [p.url, p.text]),
       [

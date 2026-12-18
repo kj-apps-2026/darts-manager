@@ -33,7 +33,7 @@ const TAB_BAR_HEIGHT_IOS = 62;
 const SUGGESTIONS = ['今週の予定は？', '次の大会までにやることは？', '明日の予定を教えて'];
 
 /**
- * マネージャー画面。AI マネージャーと話せる。
+ * マネージャー画面（タブの名前は「アリエス」）。AI マネージャーのアリエス（A.R.I.E.S.）と話せる。
  * 上から「これまでの会話」→「マネージャーからの声かけ（予定の約1週間前）」の順に出し、下の入力欄から話しかける。
  */
 export default function ManagerScreen() {
@@ -92,7 +92,12 @@ export default function ManagerScreen() {
       <SafeAreaView style={styles.safe} edges={['top']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.header}>
-            <ThemedText style={styles.title}>マネージャー</ThemedText>
+            <View>
+              <ThemedText style={styles.title}>アリエス</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                A.R.I.E.S. — Automated Routine &amp; Intelligent Everyday Support
+              </ThemedText>
+            </View>
             {messages.length > 0 && (
               <Pressable onPress={clear} hitSlop={8} accessibilityRole="button">
                 <ThemedText type="small" themeColor="textSecondary">
@@ -105,7 +110,7 @@ export default function ManagerScreen() {
           <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Bubble
               role="manager"
-              text="マネージャーです。予定のこと、調べもの、連絡の文面づくりなど、なんでも話しかけてください。大事な予定の前には、こちらから声をかけます。"
+              text="アリエスです。あなたのマネージャーとして、お手伝いします。予定のこと、調べもの、連絡の文面づくりなど、なんでも話しかけてください。大事な予定の前には、こちらから声をかけます。"
             />
             {messages.length === 0 && (
               <View style={styles.suggestions}>
@@ -133,7 +138,7 @@ export default function ManagerScreen() {
 
             {checkIns.length > 0 && (
               <ThemedText type="smallBold" themeColor="textSecondary" style={styles.section}>
-                マネージャーからの声かけ（{checkIns.length}）
+                アリエスからの声かけ（{checkIns.length}）
               </ThemedText>
             )}
             {checkIns.map((e) => (
@@ -149,12 +154,12 @@ export default function ManagerScreen() {
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="マネージャーに話しかける"
+              placeholder="アリエスに話しかける"
               placeholderTextColor={theme.textSecondary}
               style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
               maxLength={MAX_CHAT_TEXT}
               multiline
-              accessibilityLabel="マネージャーに話しかける"
+              accessibilityLabel="アリエスに話しかける"
             />
             <Pressable
               onPress={() => send(text)}

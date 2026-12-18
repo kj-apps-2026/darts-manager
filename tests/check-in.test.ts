@@ -186,7 +186,7 @@ describe('マネージャーとの会話', () => {
   it('Web がいらない質問は1回で答える', async () => {
     let calls = 0;
     const r = await chatWithManager(input, {
-      ask: (async () => (calls++, { reply: 'はい', web_search: null, event_text: null })) as never,
+      ask: (async () => (calls++, { reply: 'はい', web_searches: [], event_text: null })) as never,
       search: async () => assert.fail('検索しない'),
     });
     assert.equal(calls, 1);
@@ -197,7 +197,7 @@ describe('マネージャーとの会話', () => {
     const r = await chatWithManager(input, {
       ask: (async () =>
         calls++ === 0
-          ? { reply: '', web_search: '横浜 映画 上映 12月25日', event_text: null }
+          ? { reply: '', web_searches: ['横浜 映画 上映 12月25日'], event_text: null }
           : { reply: '109シネマズ川崎でアバターが18:30からあります。', citations: [{ source: 1, quote: 'アバター ファイア・アンド・アッシュ 10:00 13:40 18:30' }, { source: 2, quote: 'ない文' }] }) as never,
       search: async () => [
         { title: '109シネマズ川崎', url: URL1, text: PAGE },
@@ -210,11 +210,45 @@ describe('マネージャーとの会話', () => {
   it('根拠を確かめられなければ、そう書いて読んだページを全部出す', async () => {
     let calls = 0;
     const r = await chatWithManager(input, {
-      ask: (async () => (calls++ === 0 ? { reply: '', web_search: 'q', event_text: null } : { reply: 'たぶん18時', citations: [] })) as never,
+      ask: (async () => (calls++ === 0 ? { reply: '', web_searches: ['q'], event_text: null } : { reply: 'たぶん18時', citations: [] })) as never,
       search: async () => [{ title: 'A', url: URL1, text: PAGE }],
     });
-    assert.match(r.reply, /確かめられなかった/);
+    assert.match(r.reply, /確かめられませんでした/);
     assert.equal(r.sources.length, 1);
+  });
+});
+
+describe('会話で複数の言葉で調べる', () => {
+  const input = { messages: [{ role: 'user' as const, text: '宇田英理沙のPERFECTの戦績' }], events: '', now: '2026-12-18T23:00' };
+  it('検索語ごとに調べ、同じページは1回だけ AI に渡す', async () => {
+    const asked: string[] = [];
+    let calls = 0;
+    const r = await chatWithManager(input, {
+      ask: (async (_s: string, user: string) => {
+        if (calls++ === 0) return { reply: '', web_searches: ['A', 'B', 'A', ' '], event_text: null };
+        asked.push(user);
+        return { reply: '見つかりました', citations: [{ source: 2, quote: '第18戦 茨城 ベスト8' }] };
+      }) as never,
+      search: async (q) =>
+        q === 'A'
+          ? [{ title: 'P1', url: 'https://a/1', text: '関係ない' }]
+          : [{ title: 'P1', url: 'https://a/1', text: '関係ない' }, { title: '選手名鑑', url: 'https://a/2', text: '2026年 第18戦 茨城 ベスト8' }],
+    });
+    assert.equal((asked[0].match(/URL: https:\/\/a\/1/g) ?? []).length, 1);
+    assert.match(asked[0], /調べた言葉: 「A」「B」/);
+    assert.deepEqual(r.sources, [{ title: '選手名鑑', url: 'https://a/2' }]);
+  });
+  it('すべての検索が失敗したら、そのエラーを返す', async () => {
+    let calls = 0;
+    await assert.rejects(
+      chatWithManager(input, {
+        ask: (async () => (calls++ === 0 ? { reply: '', web_searches: ['A'], event_text: null } : assert.fail())) as never,
+        search: async () => {
+          throw new Error('TAVILY_API_KEY がありません');
+        },
+      }),
+      /TAVILY/,
+    );
   });
 });
 

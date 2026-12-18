@@ -42,6 +42,6 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## This project
 
-- ダーツマネージャー: a calendar app for pro darts players (all plans: darts activities and daily life). UI text is Japanese.
+- A.R.I.E.S. (アリエス; repo name darts-manager): a calendar app for pro darts players (all plans: darts activities and daily life). UI text is Japanese.
 - Events are stored on the device via AsyncStorage (`src/lib/event-store.tsx`). Keep the store interface when adding sync.
 - Pure logic lives in `src/lib/` and is tested with `npm test` (node:test + tsx). Run `npm run typecheck`, `npm run lint` and `npm test` before finishing.
