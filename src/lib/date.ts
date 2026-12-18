@@ -109,3 +109,15 @@ export function formatRange(start: string, end: string, allDay: boolean): string
   if (isSameDay(s, e)) return `${toTime(s)}〜${toTime(e)}`;
   return `${toTime(s)}〜${e.getMonth() + 1}/${e.getDate()} ${toTime(e)}`;
 }
+
+/**
+ * 開始を動かしたとき、終了も同じだけ動かして予定の長さを保つ（よくあるカレンダーの動き）。
+ * どれかが読めないときは終了をそのまま返す。
+ */
+export function shiftEnd(oldStart: string, newStart: string, end: string): string {
+  const a = parseLocal(oldStart);
+  const b = parseLocal(newStart);
+  const e = parseLocal(end);
+  if (!a || !b || !e) return end;
+  return toLocalIso(new Date(e.getTime() + (b.getTime() - a.getTime())));
+}

@@ -8,6 +8,7 @@ import {
   monthGrid,
   overlapsDay,
   parseLocal,
+  shiftEnd,
   toDateKey,
 } from '../src/lib/date';
 
@@ -58,5 +59,17 @@ describe('formatRange', () => {
     assert.equal(formatRange('2026-12-18T18:00', '2026-12-18T20:00', false), '18:00〜20:00');
     assert.equal(formatRange('2026-12-18T22:00', '2026-12-19T02:00', false), '22:00〜12/19 02:00');
     assert.equal(formatRange('2026-12-18T00:00', '2026-12-18T00:00', true), '終日');
+  });
+});
+
+describe('shiftEnd', () => {
+  it('keeps the event length when the start moves', () => {
+    assert.equal(shiftEnd('2026-12-18T10:00', '2026-12-20T13:30', '2026-12-18T11:00'), '2026-12-20T14:30');
+  });
+  it('carries over midnight', () => {
+    assert.equal(shiftEnd('2026-12-18T10:00', '2026-12-18T23:30', '2026-12-18T11:00'), '2026-12-19T00:30');
+  });
+  it('leaves the end alone when a value is unreadable', () => {
+    assert.equal(shiftEnd('bad', '2026-12-18T10:00', '2026-12-18T11:00'), '2026-12-18T11:00');
   });
 });
