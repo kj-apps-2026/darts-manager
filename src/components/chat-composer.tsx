@@ -5,8 +5,8 @@
  * - マイクを押すと録音が始まり、✓で文字にして入力欄に入れる（✕でやめる）
  */
 import { Image } from 'expo-image';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
@@ -38,6 +38,7 @@ export function ChatComposer({
   const theme = useTheme();
   const [text, setText] = useState('');
   const [menu, setMenu] = useState(false);
+  const input = useRef<TextInputInstance>(null);
   const attach = useAttachments();
   const voice = useVoiceInput(useCallback((t: string) => setText((cur) => appendTranscript(cur, t).slice(0, MAX_CHAT_TEXT)), []));
 
@@ -61,7 +62,11 @@ export function ChatComposer({
   };
 
   return (
-    <View style={[styles.composer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+    // 箱のどこを押しても文字を打てるようにする（Claude アプリと同じ）。＋・マイク・送信は、それぞれのボタンの働きをする
+    <Pressable
+      onPress={() => input.current?.focus()}
+      accessible={false}
+      style={[styles.composer, { backgroundColor: theme.background, borderColor: theme.border }]}>
       {attach.items.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.attachments}>
           {attach.items.map((a) => (
@@ -82,6 +87,7 @@ export function ChatComposer({
         </View>
       ) : (
         <TextInput
+          ref={input}
           value={text}
           onChangeText={setText}
           placeholder="アリエスに話しかける"
@@ -140,7 +146,7 @@ export function ChatComposer({
         onFiles={() => choose(attach.pickFiles)}
         onAddEvent={() => choose(onAddEvent)}
       />
-    </View>
+    </Pressable>
   );
 }
 
