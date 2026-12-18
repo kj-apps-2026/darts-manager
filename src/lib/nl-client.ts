@@ -1,0 +1,58 @@
+/**
+ * アプリから「予定の読み取りサーバー」(server/) を呼ぶ部分。
+ * AI のキーはアプリに入れず、サーバーだけが持つ。
+ */
+import Constants from 'expo-constants';
+
+import { isParsedEvent, type ParsedEvent } from './nl-event';
+
+const PORT = 8787;
+
+/**
+ * サーバーの場所（URL）。
+ * EXPO_PUBLIC_PARSER_URL があればそれを使い、なければ開発中に Metro が動いている PC と同じ場所を使う。
+ */
+export function parserUrl(): string | null {
+  const fromEnv = process.env.EXPO_PUBLIC_PARSER_URL;
+  if (fromEnv) return fromEnv.replace(/\/$/, '');
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (host) return `http://${host}:${PORT}`;
+  if (typeof window !== 'undefined' && window.location?.hostname) return `http://${window.location.hostname}:${PORT}`;
+  return null;
+}
+
+function deviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Tokyo';
+  } catch {
+    return 'Asia/Tokyo';
+  }
+}
+
+/** 文をサーバーに送り、読み取った予定を返す。失敗したら日本語のメッセージで Error を投げる */
+export async function requestParse(text: string): Promise<ParsedEvent> {
+  const base = parserUrl();
+  if (!base) throw new Error('読み取りサーバーの場所がわかりません');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  let res: Response;
+  try {
+    res = await fetch(`${base}/parse`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, now: new Date().toISOString(), timeZone: deviceTimeZone() }),
+      signal: controller.signal,
+    });
+  } catch {
+    throw new Error('読み取りサーバーにつながりません。PC でサーバーが動いているか確かめてください');
+  } finally {
+    clearTimeout(timer);
+  }
+  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = (body as { error?: unknown } | null)?.error;
+    throw new Error(typeof message === 'string' ? message : `読み取りに失敗しました (${res.status})`);
+  }
+  if (!isParsedEvent(body)) throw new Error('サーバーの答えの形が正しくありません');
+  return body;
+}

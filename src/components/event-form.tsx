@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
@@ -75,16 +75,28 @@ export function EventForm({
   submitLabel,
   onSubmit,
   onDelete,
+  header,
+  resetKey,
 }: {
   initial: EventInput | CalendarEvent;
   submitLabel: string;
   onSubmit: (input: EventInput) => void;
   onDelete?: () => void;
+  /** フォームの上に置くもの（例：文字で入力欄） */
+  header?: ReactNode;
+  /** この値が変わると、フォームの中身を initial で入れ直す（文字入力で読み取ったとき） */
+  resetKey?: number;
 }) {
   const theme = useTheme();
   const [form, setForm] = useState(() => toForm(initial));
   const [errors, setErrors] = useState<string[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [lastResetKey, setLastResetKey] = useState(resetKey);
+  if (resetKey !== lastResetKey) {
+    setLastResetKey(resetKey);
+    setForm(toForm(initial));
+    setErrors([]);
+  }
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -116,13 +128,14 @@ export function EventForm({
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {header}
         <TextInput
           value={form.title}
           onChangeText={(v) => set('title', v)}
           placeholder="タイトル（例：静岡大会、店舗B 出演）"
           placeholderTextColor={theme.textSecondary}
           style={[inputStyle, styles.title]}
-          autoFocus={!form.title}
+          autoFocus={!form.title && !header}
         />
 
         <Label>種類</Label>
