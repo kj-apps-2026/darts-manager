@@ -1,20 +1,26 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { getCategory } from '@/lib/categories';
-import { isSameDay, monthGrid, weekdayLabels } from '@/lib/date';
+import { formatMonthLabel, isSameDay } from '@/lib/date';
 import { eventsOnDay } from '@/lib/events';
+import { monthWeeks } from '@/lib/month-list';
 import type { CalendarEvent } from '@/lib/types';
 
+/** 月名の行と、1 週の行の高さ（縦に流れる予定表で、位置の計算に使うので固定） */
+export const MONTH_HEADER_HEIGHT = 36;
+export const WEEK_ROW_HEIGHT = 76;
 const MAX_LABELS = 3;
 
 /**
- * 月の予定表。各日に予定のタイトルを色つきで最大 3 件まで出し、
- * それ以上は「+n」と示す（共有カレンダーアプリでよく見る形）。
+ * 縦に流れる予定表の 1 か月分。月名の下に、その月の日だけを週ごとに並べる（iPhone のカレンダーと同じ形）。
+ * 各日に予定のタイトルを色つきで出し、入りきらない分は「+n」と示す。
+ * selected / today はこの月の日のときだけ渡す（ほかの月を描き直さずに済むように）。
  */
-export function MonthCalendar({
+export const MonthBlock = memo(function MonthBlock({
   month,
   events,
   selected,
@@ -23,51 +29,50 @@ export function MonthCalendar({
 }: {
   month: Date;
   events: CalendarEvent[];
-  selected: Date;
-  today: Date;
+  selected: Date | null;
+  today: Date | null;
   onSelect: (day: Date) => void;
 }) {
   const theme = useTheme();
-  const days = monthGrid(month);
-  const weeks = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
+  const weeks = monthWeeks(month);
+  const isThisMonth = today !== null;
 
   const dayColor = (index: number) =>
     index === 0 ? theme.sunday : index === 6 ? theme.saturday : theme.text;
 
   return (
     <View>
-      <View style={styles.week}>
-        {weekdayLabels().map((label, i) => (
-          <ThemedText key={label} type="small" style={[styles.weekday, { color: dayColor(i) }]}>
-            {label}
-          </ThemedText>
-        ))}
+      <View style={styles.header}>
+        <ThemedText style={[styles.monthLabel, { color: isThisMonth ? theme.accent : theme.text }]}>
+          {formatMonthLabel(month)}
+        </ThemedText>
       </View>
-      {weeks.map((week) => (
-        <View key={week[0].toISOString()} style={[styles.week, { borderTopColor: theme.border }, styles.weekBorder]}>
+      {weeks.map((week, w) => (
+        <View key={w} style={[styles.week, { borderTopColor: theme.border }]}>
           {week.map((day, i) => {
-            const inMonth = day.getMonth() === month.getMonth();
-            const isSelected = isSameDay(day, selected);
-            const isToday = isSameDay(day, today);
+            if (!day) return <View key={i} style={styles.cell} />;
+            const isSelected = selected !== null && isSameDay(day, selected);
+            const isToday = today !== null && isSameDay(day, today);
             const dayEvents = eventsOnDay(events, day);
+            // 入りきらないときは最後の 1 行を「+n」にする
+            const shown = dayEvents.length > MAX_LABELS ? MAX_LABELS - 1 : MAX_LABELS;
             return (
               <Pressable
-                key={day.toISOString()}
+                key={i}
                 onPress={() => onSelect(day)}
                 accessibilityLabel={`${day.getMonth() + 1}月${day.getDate()}日 予定${dayEvents.length}件`}
                 style={[styles.cell, isSelected && { backgroundColor: theme.backgroundSelected }]}>
                 <View style={[styles.dayNumber, isToday && { backgroundColor: theme.accent }]}>
                   <ThemedText
                     type="small"
-                    style={{
-                      color: isToday ? theme.onAccent : dayColor(i),
-                      opacity: inMonth ? 1 : 0.35,
-                      fontWeight: isToday ? 700 : 500,
-                    }}>
+                    style={[
+                      styles.dayText,
+                      { color: isToday ? theme.onAccent : dayColor(i), fontWeight: isToday ? 700 : 500 },
+                    ]}>
                     {day.getDate()}
                   </ThemedText>
                 </View>
-                {dayEvents.slice(0, MAX_LABELS).map((e) => {
+                {dayEvents.slice(0, shown).map((e) => {
                   const color = getCategory(e.categoryId).color;
                   const candidate = e.status === 'candidate';
                   return (
@@ -87,9 +92,9 @@ export function MonthCalendar({
                     </View>
                   );
                 })}
-                {dayEvents.length > MAX_LABELS && (
+                {dayEvents.length > shown && (
                   <ThemedText themeColor="textSecondary" style={styles.more}>
-                    +{dayEvents.length - MAX_LABELS}
+                    +{dayEvents.length - shown}
                   </ThemedText>
                 )}
               </Pressable>
@@ -99,22 +104,23 @@ export function MonthCalendar({
       ))}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
-  week: { flexDirection: 'row' },
-  weekBorder: { borderTopWidth: StyleSheet.hairlineWidth },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 12, paddingVertical: Spacing.one },
-  cell: { flex: 1, minHeight: 84, padding: 2, gap: 2 },
+  header: { height: MONTH_HEADER_HEIGHT, justifyContent: 'flex-end', paddingHorizontal: Spacing.two, paddingBottom: 4 },
+  monthLabel: { fontSize: 17, lineHeight: 22, fontWeight: 700 },
+  week: { flexDirection: 'row', height: WEEK_ROW_HEIGHT, borderTopWidth: StyleSheet.hairlineWidth },
+  cell: { flex: 1, padding: 2, gap: 2, overflow: 'hidden' },
   dayNumber: {
     alignSelf: 'center',
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dayText: { fontSize: 13, lineHeight: 16 },
   label: { borderRadius: 3, paddingHorizontal: 2 },
-  labelText: { fontSize: 10, lineHeight: 14, fontWeight: 600 },
-  more: { fontSize: 10, lineHeight: 12, textAlign: 'center' },
+  labelText: { fontSize: 10, lineHeight: 13, fontWeight: 600 },
+  more: { fontSize: 10, lineHeight: 13, textAlign: 'center' },
 });

@@ -17,6 +17,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckInCard } from '@/components/check-in-card';
+import { TabSwipe } from '@/components/tab-swipe';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
@@ -90,6 +91,7 @@ export default function ManagerScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      <TabSwipe tab="manager">
       <SafeAreaView style={styles.safe} edges={['top']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.header}>
@@ -187,6 +189,7 @@ export default function ManagerScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      </TabSwipe>
     </ThemedView>
   );
 }

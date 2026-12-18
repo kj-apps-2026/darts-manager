@@ -27,6 +27,7 @@ export default function TodayScreen() {
 
   return (
     <Screen
+      tab="index"
       title="今日"
       subtitle={formatDayLabel(today)}
       overlay={<AddButton date={toDateKey(today)} />}>
