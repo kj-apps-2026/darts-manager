@@ -25,9 +25,16 @@ describe('文字化けしたページを読み直す', () => {
     assert.equal(detectCharset('text/html; charset=Shift_JIS', new Uint8Array()), 'shift_jis');
     assert.equal(detectCharset('text/html', sjisPage(true)), 'shift_jis');
     assert.equal(detectCharset(null, new Uint8Array()), 'utf-8');
+    // PHP のサイトがよく送る名前（TextDecoder は知らない）
+    assert.equal(detectCharset('text/html; charset=SJIS-win', new Uint8Array()), 'shift_jis');
+    assert.equal(detectCharset('text/html; charset=EUCJP-win', new Uint8Array()), 'euc-jp');
   });
   it('HTML から文字を取り出す（表は | で区切る、script は捨てる）', () => {
     assert.equal(htmlToText('<p>A&amp;B</p><table><tr><td>1</td><td>2</td></tr></table><script>x()</script>'), 'A&B\n1 | 2 |');
+  });
+  it('charset=SJIS-win のページも読める', async () => {
+    const fake = (async () => new Response(sjisPage(false), { headers: { 'content-type': 'text/html; charset=SJIS-win' } })) as typeof fetch;
+    assert.match((await fetchPageText('https://example.jp/p', fake)) ?? '', /第18戦/);
   });
   it('Shift_JIS のページを正しく読む', async () => {
     const fake = (async () => new Response(sjisPage(true), { headers: { 'content-type': 'text/html' } })) as typeof fetch;
