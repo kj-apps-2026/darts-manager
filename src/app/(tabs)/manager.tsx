@@ -10,6 +10,7 @@ import {
   Pressable,
   ScrollView,
   type ScrollViewInstance,
+  Share,
   StyleSheet,
   TextInput,
   View,
@@ -204,6 +205,13 @@ function Bubble({ role, text, sources, eventText, failed }: Pick<ChatMessage, 'r
       <ThemedText selectable style={{ color: mine ? theme.onAccent : failed ? theme.sunday : theme.text }}>
         {text}
       </ThemedText>
+      {!mine && !failed && text.length > 200 && (
+        <Pressable onPress={() => Share.share({ message: text })} hitSlop={4} accessibilityRole="button">
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            コピー・共有する
+          </ThemedText>
+        </Pressable>
+      )}
       {sources?.map((s) => (
         <Pressable key={s.url} onPress={() => WebBrowser.openBrowserAsync(s.url)} hitSlop={4}>
           <ThemedText type="small" style={{ color: theme.accent }} numberOfLines={1}>

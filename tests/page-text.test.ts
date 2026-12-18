@@ -14,6 +14,8 @@ const sjisPage = (charsetInMeta: boolean) => {
   return Buffer.concat([head, cells, tail]);
 };
 
+const LONG = 'ふつうの長いページ。'.repeat(80);
+
 describe('文字化けしたページを読み直す', () => {
   it('読めない文字がめだつと文字化けとみなす', () => {
     assert.equal(looksGarbled('普通の日本語の文章です。'.repeat(20)), false);
@@ -33,7 +35,7 @@ describe('文字化けしたページを読み直す', () => {
     assert.match(text ?? '', /第18戦 \| 茨城/);
     assert.doesNotMatch(text ?? '', /var x/);
   });
-  it('searchWeb は文字化けしたページだけ直接開いて読み直す', async () => {
+  it('searchWeb は文字化けしたページと、抜き出しだけの短いページを直接開いて読み直す', async () => {
     process.env.TAVILY_API_KEY = 'test';
     const opened: string[] = [];
     const fake = (async (url: string) => {
@@ -41,16 +43,21 @@ describe('文字化けしたページを読み直す', () => {
         return Response.json({
           results: [
             { title: '選手名鑑', url: 'https://member.example.jp/p', raw_content: '\uFFFD\uFFFD 2026 '.repeat(20) },
-            { title: 'ふつう', url: 'https://ok.example/', raw_content: 'ふつうのページ' },
+            { title: 'ふつう', url: 'https://ok.example/', raw_content: LONG },
+            { title: '抜き出しだけ', url: 'https://short.example/', raw_content: '開幕戦, 横浜, 2026.02.14, 予選敗退, 25.' },
           ],
         });
       }
       opened.push(String(url));
+      if (String(url).includes('short')) {
+        return new Response(`<table><tr><td>第18戦</td><td>茨城</td></tr></table><p>${LONG}</p>`, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+      }
       return new Response(sjisPage(false), { headers: { 'content-type': 'text/html; charset=Shift_JIS' } });
     }) as typeof fetch;
     const pages = await searchWeb('q', 3, fake);
-    assert.deepEqual(opened, ['https://member.example.jp/p']);
+    assert.deepEqual(opened, ['https://member.example.jp/p', 'https://short.example/']);
     assert.match(pages[0].text, /第18戦/);
-    assert.equal(pages[1].text, 'ふつうのページ');
+    assert.equal(pages[1].text, LONG);
+    assert.match(pages[2].text, /第18戦/);
   });
 });

@@ -39,26 +39,45 @@ const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 export function eventsContext(events: CalendarEvent[], now: Date): string {
   const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
   const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + CONTEXT_DAYS).getTime();
-  const lines = events
+  const upcoming = pick(events, from, to, MAX_CONTEXT_EVENTS).map(describe);
+  // 報告書などに使えるよう、今年これまでのダーツの活動（大会・店舗出演・イベント）も渡す
+  const yearStart = new Date(now.getFullYear(), 0, 1).getTime();
+  const past = pick(
+    events.filter((e) => PAST_CATEGORIES.includes(e.categoryId)),
+    yearStart,
+    from,
+    MAX_PAST_EVENTS,
+  ).map(describe);
+  const parts = [upcoming.length ? upcoming.join('\n') : '（これからの予定はありません）'];
+  if (past.length) parts.push(`今年の活動（${now.getFullYear()}年・これまで）:\n${past.join('\n')}`);
+  return parts.join('\n\n');
+}
+
+/** 報告書に使う「今年の活動」に入れる予定の種類 */
+const PAST_CATEGORIES: CalendarEvent['categoryId'][] = ['tournament', 'appearance', 'event'];
+const MAX_PAST_EVENTS = 100;
+
+function pick(events: CalendarEvent[], from: number, to: number, max: number) {
+  return events
     .map((e) => ({ e, start: parseLocal(e.start) }))
-    .filter(({ start }) => start && start.getTime() >= from && start.getTime() < to)
+    .filter((x): x is { e: CalendarEvent; start: Date } => !!x.start && x.start.getTime() >= from && x.start.getTime() < to)
     .sort((a, b) => a.e.start.localeCompare(b.e.start))
-    .slice(0, MAX_CONTEXT_EVENTS)
-    .map(({ e, start }) => {
-      const day = `${start!.getMonth() + 1}/${start!.getDate()}(${WEEKDAYS[start!.getDay()]})`;
-      const category = Categories.find((c) => c.id === e.categoryId)?.label ?? e.categoryId;
-      const parts = [`${day} ${formatRange(e.start, e.end, e.allDay)} ${e.title} [${category}]`];
-      if (e.status === 'candidate') parts.push('（候補・未決定）');
-      if (e.location) parts.push(`場所:${e.location}`);
-      if (e.memo) parts.push(`メモ:${e.memo.replace(/\s+/g, ' ').slice(0, 120)}`);
-      for (const d of e.deadlines ?? []) {
-        if (!d.doneAt) parts.push(`${d.label}:${formatDeadlineDate(d)}まで`);
-      }
-      const c = e.checkIn;
-      if (c?.needed && c.question && !c.answeredAt && !c.dismissedAt) parts.push(`/ 声かけ中:${c.question}`);
-      return parts.join(' ');
-    });
-  return lines.length ? lines.join('\n') : '（予定はありません）';
+    .slice(0, max);
+}
+
+function describe({ e, start }: { e: CalendarEvent; start: Date }): string {
+  const day = `${start.getMonth() + 1}/${start.getDate()}(${WEEKDAYS[start.getDay()]})`;
+  const category = Categories.find((c) => c.id === e.categoryId)?.label ?? e.categoryId;
+  const parts = [`${day} ${formatRange(e.start, e.end, e.allDay)} ${e.title} [${category}]`];
+  if (e.status === 'candidate') parts.push('（候補・未決定）');
+  if (e.location) parts.push(`場所:${e.location}`);
+  if (e.memo) parts.push(`メモ:${e.memo.replace(/\s+/g, ' ').slice(0, 120)}`);
+  for (const d of e.deadlines ?? []) {
+    if (!d.doneAt) parts.push(`${d.label}:${formatDeadlineDate(d)}まで`);
+  }
+  const c = e.checkIn;
+  if (c?.needed && c.question && !c.answeredAt && !c.dismissedAt) parts.push(`/ 声かけ中:${c.question}`);
+  return parts.join(' ');
 }
 
 /** サーバーへ送る会話。最後の CHAT_HISTORY_LIMIT 件だけ */
