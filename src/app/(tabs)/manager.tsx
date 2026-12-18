@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -17,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdSlot } from '@/components/ad-slot';
 import { CheckInCard } from '@/components/check-in-card';
 import { TabSwipe } from '@/components/tab-swipe';
 import { ThemedText } from '@/components/themed-text';
@@ -94,28 +94,17 @@ export default function ManagerScreen() {
       <TabSwipe tab="manager">
       <SafeAreaView style={styles.safe} edges={['top']}>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.header}>
-            <View style={styles.brand}>
-              <Image
-                source={require('@/assets/images/aries-mark.png')}
-                style={styles.mark}
-                accessibilityLabel="A.R.I.E.S. のロゴ"
-              />
-              <View style={styles.flexShrink}>
-                <ThemedText style={styles.title}>アリエス</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  A.R.I.E.S. — Automated Routine &amp; Intelligent Everyday Support
-                </ThemedText>
-              </View>
-            </View>
-            {messages.length > 0 && (
-              <Pressable onPress={clear} hitSlop={8} accessibilityRole="button">
-                <ThemedText type="small" themeColor="textSecondary">
-                  会話を消す
-                </ThemedText>
-              </Pressable>
-            )}
+          {/* いちばん上は小さな広告（AdMob バナー 320×50）。見出しの文字は置かない（KJ さん 2026-12-19） */}
+          <View style={styles.top}>
+            <AdSlot slot="manager-top" seed={new Date().getDate()} />
           </View>
+          {messages.length > 0 && (
+            <Pressable onPress={clear} hitSlop={8} accessibilityRole="button" style={styles.clear}>
+              <ThemedText type="small" themeColor="textSecondary">
+                会話を消す
+              </ThemedText>
+            </Pressable>
+          )}
 
           <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Bubble
@@ -156,36 +145,44 @@ export default function ManagerScreen() {
             ))}
           </ScrollView>
 
-          <View
-            style={[
-              styles.inputBar,
-              { borderColor: theme.border, paddingBottom: keyboard ? Spacing.two : tabSpace + Spacing.two },
-            ]}>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder="アリエスに話しかける"
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-              maxLength={MAX_CHAT_TEXT}
-              multiline
-              accessibilityLabel="アリエスに話しかける"
-            />
-            <Pressable
-              onPress={() => send(text)}
-              disabled={!text.trim() || sending}
-              accessibilityRole="button"
-              accessibilityLabel="送る"
-              style={({ pressed }) => [
-                styles.send,
-                { backgroundColor: theme.accent },
-                (!text.trim() || sending) && { opacity: 0.4 },
-                pressed && { opacity: 0.8 },
-              ]}>
-              <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-                送る
-              </ThemedText>
-            </Pressable>
+          {/* 入力欄は Claude アプリと同じつくり：角丸の箱の中に、上に文字、下の段に左の＋と右の送信ボタン */}
+          <View style={[styles.inputArea, { paddingBottom: keyboard ? Spacing.two : tabSpace + Spacing.two }]}>
+            <View style={[styles.composer, { backgroundColor: theme.background, borderColor: theme.border }]}>
+              <TextInput
+                value={text}
+                onChangeText={setText}
+                placeholder="アリエスに話しかける"
+                placeholderTextColor={theme.textSecondary}
+                style={[styles.input, { color: theme.text }]}
+                maxLength={MAX_CHAT_TEXT}
+                multiline
+                accessibilityLabel="アリエスに話しかける"
+              />
+              <View style={styles.composerRow}>
+                <Pressable
+                  onPress={() => router.push('/event/new')}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel="予定を追加"
+                  style={({ pressed }) => [styles.plus, { borderColor: theme.border }, pressed && { opacity: 0.6 }]}>
+                  <ThemedText style={[styles.plusText, { color: theme.text }]}>＋</ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={() => send(text)}
+                  disabled={!text.trim() || sending}
+                  accessibilityRole="button"
+                  accessibilityLabel="送る"
+                  style={({ pressed }) => [
+                    styles.send,
+                    { backgroundColor: text.trim() && !sending ? theme.accent : theme.backgroundSelected },
+                    pressed && { opacity: 0.8 },
+                  ]}>
+                  <ThemedText style={[styles.sendText, { color: text.trim() && !sending ? theme.onAccent : theme.textSecondary }]}>
+                    ↑
+                  </ThemedText>
+                </Pressable>
+              </View>
+            </View>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -244,19 +241,9 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
   safe: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
-    paddingTop: Platform.OS === 'web' ? 88 : Spacing.three,
-    paddingBottom: Spacing.two,
-  },
-  title: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
-  flexShrink: { flexShrink: 1 },
-  // ロゴは白い角丸の正方形のまま見せる（暗い画面でもアプリのアイコンと同じ見え方）
-  mark: { width: 44, height: 44, borderRadius: 10 },
+  // Web ではタブが上に重なるので、その分を空ける
+  top: { paddingTop: Platform.OS === 'web' ? 88 : Spacing.one },
+  clear: { alignSelf: 'flex-end', paddingHorizontal: Spacing.three, paddingBottom: Spacing.one },
   content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four, gap: Spacing.two },
   section: { marginTop: Spacing.three },
   bubble: { maxWidth: '88%', borderRadius: Spacing.three, padding: Spacing.three, gap: Spacing.one },
@@ -270,14 +257,24 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
   },
-  inputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.two,
+  inputArea: { paddingHorizontal: Spacing.two, paddingTop: Spacing.one },
+  composer: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 24,
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two,
+    gap: Spacing.two,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
-  input: { flex: 1, borderRadius: Spacing.three, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 16, maxHeight: 120 },
-  send: { borderRadius: 999, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three },
+  input: { fontSize: 16, lineHeight: 22, maxHeight: 132, padding: 0, minHeight: 22 },
+  composerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  plus: { width: 32, height: 32, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
+  plusText: { fontSize: 18, lineHeight: 22 },
+  send: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  sendText: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
 });

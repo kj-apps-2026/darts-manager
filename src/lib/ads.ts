@@ -18,7 +18,9 @@ export type AdSlotId =
   /** 今日の画面のいちばん下。AdMob「レクタングル（中）」300×250（動画も流せる） */
   | 'today-bottom'
   /** 確認の画面のいちばん下。AdMob「レクタングル（中）」300×250（動画も流せる） */
-  | 'review-bottom';
+  | 'review-bottom'
+  /** アリエス（AI との会話）の画面のいちばん上。AdMob「バナー」320×50（× で閉じられる） */
+  | 'manager-top';
 
 /** 枠の形。AdMob の標準サイズの名前に合わせている */
 export type AdSize = 'banner' | 'largeBanner' | 'rectangle';
@@ -27,6 +29,7 @@ export const AdSlotSizes: Record<AdSlotId, AdSize> = {
   'calendar-top': 'banner',
   'today-bottom': 'rectangle',
   'review-bottom': 'rectangle',
+  'manager-top': 'banner',
 };
 
 /**

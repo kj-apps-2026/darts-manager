@@ -29,7 +29,7 @@ describe('AdImageRatio', () => {
 
 describe('AdSlotSizes', () => {
   it('puts each AdMob size where KJ chose', () => {
-    assert.deepEqual(AdSlotSizes, { 'calendar-top': 'banner', 'today-bottom': 'rectangle', 'review-bottom': 'rectangle' });
+    assert.deepEqual(AdSlotSizes, { 'calendar-top': 'banner', 'today-bottom': 'rectangle', 'review-bottom': 'rectangle', 'manager-top': 'banner' });
   });
 });
 
