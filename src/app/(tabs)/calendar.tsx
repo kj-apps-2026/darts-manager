@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AddButton } from '@/components/add-button';
 import { EventRow } from '@/components/event-row';
 import { MonthCalendar } from '@/components/month-calendar';
+import { MonthSwipe } from '@/components/month-swipe';
 import { EmptyNote, Screen, SectionTitle } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -45,13 +46,15 @@ export default function CalendarScreen() {
         <NavButton label="次の月 ›" onPress={() => moveMonth(1)} />
       </View>
       <View style={[styles.calendar, { borderColor: theme.border }]}>
-        <MonthCalendar
-          month={month}
-          events={events}
-          selected={selected}
-          today={today}
-          onSelect={selectDay}
-        />
+        <MonthSwipe onChange={moveMonth}>
+          <MonthCalendar
+            month={month}
+            events={events}
+            selected={selected}
+            today={today}
+            onSelect={selectDay}
+          />
+        </MonthSwipe>
       </View>
 
       <SectionTitle>{formatDayLabel(selected)}</SectionTitle>
