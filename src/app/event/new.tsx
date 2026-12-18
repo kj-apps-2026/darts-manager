@@ -34,11 +34,12 @@ function withExtras(input: EventInput, extras: Extras | null): EventInput {
  * 直したいときだけ「詳しく編集」でいつものフォームを開く。
  */
 export default function NewEventScreen() {
-  const { date } = useLocalSearchParams<{ date?: string }>();
+  // text はマネージャー画面の「予定に入れる」から来たときの、予定の文
+  const { date, text: initialText } = useLocalSearchParams<{ date?: string; text?: string }>();
   const { addEvent } = useEventStore();
   const theme = useTheme();
   const day = date && parseLocal(date) ? date : toDateKey(new Date());
-  const [text, setText] = useState('');
+  const [text, setText] = useState(typeof initialText === 'string' ? initialText.slice(0, MAX_TEXT_LENGTH) : '');
   const [formInitial, setFormInitial] = useState<EventInput | null>(null);
   const parse = useLiveParse(formInitial ? '' : text);
   const [extras, setExtras] = useState<Extras | null>(null);

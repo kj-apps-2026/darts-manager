@@ -1,0 +1,223 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { assistCheckIn, buildCheckInPrompt, chatWithManager, describeLocal, judgeCheckIn } from '../server/manager';
+import {
+  checkInBasis,
+  checkInMoment,
+  dueCheckIns,
+  isCheckInJudgement,
+  keepVerifiedOptions,
+  lineShareUrl,
+  needsCheckInJudgement,
+  planCheckInNotifications,
+  toCheckIn,
+} from '../src/lib/check-in';
+import { eventsContext, historyForServer } from '../src/lib/manager-chat';
+import type { CalendarEvent } from '../src/lib/types';
+
+const movie = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
+  id: 'm1',
+  title: 'エリサと映画',
+  categoryId: 'play',
+  status: 'planned',
+  allDay: true,
+  start: '2026-12-25T00:00',
+  end: '2026-12-25T00:00',
+  location: '横浜',
+  createdAt: '2026-12-18T00:00:00.000Z',
+  updatedAt: '2026-12-18T00:00:00.000Z',
+  ...over,
+});
+
+const QUESTION = '25日のエリサさんとの横浜での映画、映画館と観る作品は決まりましたか？上映スケジュールや予約のページまでお調べしましょうか？';
+const judged = (e: CalendarEvent, now = new Date(2026, 11, 18, 22, 0)) =>
+  ({
+    ...e,
+    checkIn: toCheckIn(
+      e,
+      { needed: true, question: QUESTION, searchQuery: '横浜 映画館 上映スケジュール 12月25日', drafts: [{ to: 'エリサ', text: '25日の映画、どこにする？' }] },
+      now,
+    ),
+  }) satisfies CalendarEvent;
+
+describe('声かけの判断がいるか', () => {
+  const now = new Date(2026, 11, 18, 22, 0);
+  it('まだ判断していない先の予定はいる', () => assert.equal(needsCheckInJudgement(movie(), now), true));
+  it('判断済みならいらない', () => assert.equal(needsCheckInJudgement(judged(movie()), now), false));
+  it('予定を直したら（場所やメモが変わったら）また判断する', () => {
+    const e = judged(movie());
+    assert.equal(needsCheckInJudgement({ ...e, memo: '109シネマズで○○を観る' }, now), true);
+    assert.notEqual(checkInBasis(e), checkInBasis({ ...e, location: '川崎' }));
+  });
+  it('過ぎた予定・確認済みの予定はいらない', () => {
+    assert.equal(needsCheckInJudgement(movie({ start: '2026-12-01T00:00' }), now), false);
+    assert.equal(needsCheckInJudgement(movie({ status: 'done' }), now), false);
+  });
+});
+
+describe('声かけの時期', () => {
+  it('予定の7日前の10:00', () => {
+    assert.deepEqual(checkInMoment(movie()), new Date(2026, 11, 18, 10, 0));
+  });
+  it('時期が来た声かけだけマネージャー画面に出す', () => {
+    const e = judged(movie());
+    assert.deepEqual(dueCheckIns([e], new Date(2026, 11, 18, 9, 59)), []);
+    assert.equal(dueCheckIns([e], new Date(2026, 11, 18, 10, 0)).length, 1);
+  });
+  it('「決まった」「いらない」を押した声かけ、声かけのない予定は出さない', () => {
+    const now = new Date(2026, 11, 20);
+    const e = judged(movie());
+    assert.equal(dueCheckIns([{ ...e, checkIn: { ...e.checkIn, answeredAt: 'x' } }], now).length, 0);
+    assert.equal(dueCheckIns([{ ...e, checkIn: { ...e.checkIn, dismissedAt: 'x' } }], now).length, 0);
+    const none = { ...movie(), checkIn: toCheckIn(movie(), { needed: false, question: null, searchQuery: null, drafts: [] }, now) };
+    assert.equal(dueCheckIns([none], now).length, 0);
+  });
+  it('予定の中身が変わった古い声かけは出さない', () => {
+    const e = judged(movie());
+    assert.equal(dueCheckIns([{ ...e, title: 'エリサと食事' }], new Date(2026, 11, 20)).length, 0);
+  });
+  it('お知らせは時期がまだ来ていないものだけ予約し、名前に checkin/ を付ける', () => {
+    const e = judged(movie({ id: 'a', start: '2027-01-10T00:00', end: '2027-01-10T00:00' }));
+    const plan = planCheckInNotifications([e, judged(movie())], new Date(2026, 11, 18, 22, 0));
+    assert.equal(plan.length, 1);
+    assert.equal(plan[0].key, 'checkin/a');
+    assert.deepEqual(plan[0].at, new Date(2027, 0, 3, 10, 0));
+    assert.equal(plan[0].body, QUESTION);
+  });
+});
+
+describe('AI の判断を声かけにする', () => {
+  const now = new Date(2026, 11, 18);
+  it('needed なのに声かけの文がなければ、声かけなし', () => {
+    const c = toCheckIn(movie(), { needed: true, question: '  ', searchQuery: 'x', drafts: [{ to: null, text: 'a' }] }, now);
+    assert.equal(c.needed, false);
+    assert.equal(c.searchQuery, null);
+    assert.deepEqual(c.drafts, []);
+  });
+  it('サーバーの答えの形を確かめる', () => {
+    assert.equal(isCheckInJudgement({ needed: false, question: null, searchQuery: null, drafts: [] }), true);
+    assert.equal(isCheckInJudgement({ needed: 'yes', question: null, searchQuery: null, drafts: [] }), false);
+  });
+});
+
+const PAGE = `109シネマズ川崎 上映スケジュール
+12月25日(金)
+アバター ファイア・アンド・アッシュ 10:00 13:40 18:30
+ズートピア2 9:20 12:00`;
+const URL1 = 'https://109cinemas.net/kawasaki/schedules/';
+
+describe('Web で見つけた候補を確かめる', () => {
+  const option = { label: '109シネマズ川崎', detail: '12/25 18:30〜', url: URL1, sourceTitle: '109', quote: 'アバター ファイア・アンド・アッシュ 10:00 13:40 18:30' };
+  it('ページにある文を根拠にした候補だけ残す', () => {
+    const pages = new Map([[URL1, PAGE]]);
+    assert.equal(keepVerifiedOptions([option], pages).length, 1);
+    assert.equal(keepVerifiedOptions([{ ...option, quote: 'ウィキッド 19:00' }], pages).length, 0);
+    assert.equal(keepVerifiedOptions([{ ...option, url: 'https://other.example/' }], pages).length, 0);
+    assert.equal(keepVerifiedOptions([option, option], pages).length, 1);
+  });
+
+  it('assistCheckIn は検索 → AI → 確かめ の順で、ページの URL を候補に付ける', async () => {
+    const result = await assistCheckIn(
+      { event: { title: 'エリサと映画', start: '2026-12-25T00:00', allDay: true, location: '横浜', memo: null, category: '遊び' }, question: QUESTION, searchQuery: '横浜 映画館 上映スケジュール 12月25日' },
+      '2026-12-18T22:00',
+      {
+        search: async (q) => {
+          assert.equal(q, '横浜 映画館 上映スケジュール 12月25日');
+          return [{ title: '109シネマズ川崎', url: URL1, text: PAGE }];
+        },
+        ask: (async (_s: string, user: string) => {
+          assert.match(user, /映画館と観る作品は決まりましたか/);
+          return {
+            options: [
+              { label: '109シネマズ川崎', detail: '12/25 18:30〜 アバター', quote: 'アバター ファイア・アンド・アッシュ 10:00 13:40 18:30', source: 1 },
+              { label: '作り話の映画館', detail: '12/25 20:00', quote: 'どこにも書いていない文', source: 1 },
+              { label: 'ない番号', detail: '', quote: 'ズートピア2 9:20 12:00', source: 5 },
+            ],
+          };
+        }) as never,
+      },
+    );
+    assert.deepEqual(result.options.map((o) => [o.label, o.url]), [['109シネマズ川崎', URL1]]);
+    assert.equal(result.note, null);
+  });
+});
+
+describe('声かけの判断（サーバー）', () => {
+  it('AI に渡す文に日付と曜日、書かれていない項目を入れる', () => {
+    const p = buildCheckInPrompt({ title: 'エリサと映画', start: '2026-12-25T00:00', allDay: true, location: '横浜', memo: null, category: '遊び' }, '2026-12-18T22:00');
+    assert.match(p, /今日: 2026-12-18\(金\) 22:00/);
+    assert.match(p, /日時: 2026-12-25\(金\)（終日）/);
+    assert.match(p, /メモ: （なし）/);
+  });
+  it('AI の答えをアプリの形に直す', async () => {
+    const j = await judgeCheckIn(
+      { title: 'エリサと映画', start: '2026-12-25T00:00', allDay: true, location: '横浜', memo: null, category: '遊び' },
+      '2026-12-18T22:00',
+      { ask: (async () => ({ needed: true, question: QUESTION, search_query: '横浜 映画', drafts: [] })) as never },
+    );
+    assert.deepEqual(j, { needed: true, question: QUESTION, searchQuery: '横浜 映画', drafts: [] });
+  });
+  it('describeLocal', () => assert.equal(describeLocal('2026-12-25T18:30'), '2026-12-25(金) 18:30'));
+});
+
+describe('マネージャーとの会話', () => {
+  it('予定の一覧に、声かけ中のことと締切を入れる', () => {
+    const e = judged(movie());
+    const text = eventsContext(
+      [e, movie({ id: 'p', title: 'PERFECT 横浜', categoryId: 'tournament', start: '2026-12-19T09:00', end: '2026-12-19T09:00', allDay: false, deadlines: [{ id: 'd', label: '支払い', date: '2026-12-18', time: '15:00' }] }), movie({ id: 'old', start: '2026-10-01T00:00' })],
+      new Date(2026, 11, 18, 22, 0),
+    );
+    const lines = text.split('\n');
+    assert.equal(lines.length, 2);
+    assert.match(lines[0], /^12\/19\(土\) 09:00〜 PERFECT 横浜 \[大会\]/);
+    assert.match(lines[0], /支払い:12\/18\(金\) 15:00まで/);
+    assert.match(lines[1], /声かけ中:25日のエリサさん/);
+  });
+  it('うまくいかなかった返事は AI に送らない', () => {
+    const h = historyForServer([
+      { id: '1', role: 'user', text: 'こんにちは', at: '' },
+      { id: '2', role: 'manager', text: 'つながりません', at: '', failed: true },
+    ]);
+    assert.deepEqual(h, [{ role: 'user', text: 'こんにちは' }]);
+  });
+  const input = { messages: [{ role: 'user' as const, text: '25日に横浜でやってる映画は？' }], events: '（予定はありません）', now: '2026-12-18T22:00' };
+  it('Web がいらない質問は1回で答える', async () => {
+    let calls = 0;
+    const r = await chatWithManager(input, {
+      ask: (async () => (calls++, { reply: 'はい', web_search: null, event_text: null })) as never,
+      search: async () => assert.fail('検索しない'),
+    });
+    assert.equal(calls, 1);
+    assert.deepEqual(r, { reply: 'はい', sources: [], eventText: null });
+  });
+  it('Web がいる質問は調べてから答え、確かめられた出どころだけ付ける', async () => {
+    let calls = 0;
+    const r = await chatWithManager(input, {
+      ask: (async () =>
+        calls++ === 0
+          ? { reply: '', web_search: '横浜 映画 上映 12月25日', event_text: null }
+          : { reply: '109シネマズ川崎でアバターが18:30からあります。', citations: [{ source: 1, quote: 'アバター ファイア・アンド・アッシュ 10:00 13:40 18:30' }, { source: 2, quote: 'ない文' }] }) as never,
+      search: async () => [
+        { title: '109シネマズ川崎', url: URL1, text: PAGE },
+        { title: '別のページ', url: 'https://other.example/', text: '関係のない文' },
+      ],
+    });
+    assert.equal(r.reply, '109シネマズ川崎でアバターが18:30からあります。');
+    assert.deepEqual(r.sources, [{ title: '109シネマズ川崎', url: URL1 }]);
+  });
+  it('根拠を確かめられなければ、そう書いて読んだページを全部出す', async () => {
+    let calls = 0;
+    const r = await chatWithManager(input, {
+      ask: (async () => (calls++ === 0 ? { reply: '', web_search: 'q', event_text: null } : { reply: 'たぶん18時', citations: [] })) as never,
+      search: async () => [{ title: 'A', url: URL1, text: PAGE }],
+    });
+    assert.match(r.reply, /確かめられなかった/);
+    assert.equal(r.sources.length, 1);
+  });
+});
+
+it('LINE の送る画面の URL', () => {
+  assert.equal(lineShareUrl('映画 どこ?'), 'https://line.me/R/share?text=%E6%98%A0%E7%94%BB%20%E3%81%A9%E3%81%93%3F');
+});
