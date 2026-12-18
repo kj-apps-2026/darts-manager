@@ -20,8 +20,10 @@ export async function searchWeb(query: string, maxPages = 3, fetcher: typeof fet
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         query,
-        search_depth: 'basic', // 1回 = 1クレジット
-        max_results: 5,
+        // basic（1クレジット）だと、人の名前や「戦績」のような検索で辞書や動画ばかり返ることがあるので
+        // advanced（1回 = 2クレジット。無料枠なら月500回）にする
+        search_depth: 'advanced',
+        max_results: Math.max(5, maxPages + 2),
         include_raw_content: 'text', // ページの中身も一緒にもらう
         country: 'japan',
       }),
