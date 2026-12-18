@@ -150,6 +150,7 @@ export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユ�
 - intent: "chat"（あいさつ・相談）／"question"（質問に答える）／"document"（文書を作る）／"add_event"（予定を入れる）
 - goal: ユーザーが本当に欲しいものを1文で（例「スポンサーに送る、宇田英理沙さんの2026年度 PERFECT 戦績報告書を、完成した文書で」）
 - audience: 誰が読むか（ユーザー本人なら null）
+- tone: 読む人と目的に合う書きぶり（例：スポンサー向けなら「ていねいで前向き。結果が振るわなくても、感謝と挑戦を伝える」）
 - scope: 対象の人・期間・範囲。「26年度」のように言われたら、その年だけ
 - must_include: 頼みや目的から見て、必ず入れること
 - must_not_include: 頼みの範囲の外にあるもの（例：頼まれていない年の成績、調べたことの抜き出し・メモ書き）
@@ -170,6 +171,7 @@ const UnderstandingSchema = z.object({
   intent: z.enum(['chat', 'question', 'document', 'add_event']),
   goal: z.string(),
   audience: z.string().nullable(),
+  tone: z.string().nullable(),
   scope: z.string().nullable(),
   must_include: z.array(z.string()),
   must_not_include: z.array(z.string()),
@@ -188,6 +190,7 @@ const ChatSchema = z.object({
 export function describeUnderstanding(u: Understanding): string {
   const lines = [`種類: ${u.intent}`, `ほしいもの: ${u.goal}`];
   if (u.audience) lines.push(`読む人: ${u.audience}`);
+  if (u.tone) lines.push(`書きぶり: ${u.tone}`);
   if (u.scope) lines.push(`範囲: ${u.scope}`);
   if (u.must_include.length) lines.push(`必ず入れること: ${u.must_include.join('／')}`);
   if (u.must_not_include.length) lines.push(`入れないこと: ${u.must_not_include.join('／')}`);
@@ -204,6 +207,8 @@ export const CHAT_ANSWER_PROMPT = `あなたは、ユーザー専属の「敏腕
   表は、すべての行を同じ項目・同じ形にします。数が足りないときは、足りないことを書きます。
   ページの数字から言えること（良かった大会・傾向など）は、具体的に書きます。
 - ページに書かれていないことは決して足しません。推測もしません。わからないところは【　】の空欄にします。
+- 本人の気持ち・反省・課題・目標・スポンサーとの関わりなど、本人しか知らないことは作らず【　】にします。
+- 「書きぶり」に合わせます。
 - 同じことで数字が食い違うときは、いちばん新しい日付のページの数字を使い、その日付を書きます。
 - ふだんの質問には短く答えます。一部しか見つからなければ、見つかったことを答え、足りないことははっきり言います。
 - 予約や購入は本人がするので、必要なら「出どころのページから予約できます」と添えます。
@@ -222,7 +227,8 @@ export const REVIEW_PROMPT = `あなたは、文書を相手に出す前に確�
 - 「範囲」の外のこと・「入れないこと」が混ざっていないか（混ざっていたら消す）
 - 「必ず入れること」と「構成」の見出しがすべてあるか
 - 表の行の形がそろっているか
-- 読む人に失礼のない、ていねいな文か
+- 読む人に失礼のない、ていねいな文か。「書きぶり」に合っているか
+- 本人の気持ち・反省・課題・目標など、本人しか知らないことが作られていないか（作られていたら【　】に戻す）
 決まり:
 - 下書きにない事実・数字を足しません。消す・並べ替える・言い回しを整えることだけをします。わからないところは【　】のままにします。
 - problems に見つけた問題を短く書き、revised に直した完成版の全文を書きます。問題がなければ problems は空、revised は下書きのまま。`;

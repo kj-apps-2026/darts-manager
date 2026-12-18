@@ -31,7 +31,7 @@ const movie = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
   ...over,
 });
 
-const U = { intent: 'chat' as const, goal: '', audience: null, scope: null, must_include: [], must_not_include: [], outline: [] };
+const U = { intent: 'chat' as const, goal: '', audience: null, tone: null, scope: null, must_include: [], must_not_include: [], outline: [] };
 
 const QUESTION = '25日のエリサさんとの横浜での映画、映画館と観る作品は決まりましたか？上映スケジュールや予約のページまでお調べしましょうか？';
 const judged = (e: CalendarEvent, now = new Date(2026, 11, 18, 22, 0)) =>
@@ -260,6 +260,7 @@ describe('頼みを読み解いてから書く', () => {
     intent: 'document' as const,
     goal: 'スポンサーに送る2026年度のPERFECT戦績報告書',
     audience: 'スポンサー',
+    tone: 'ていねいで前向き',
     scope: '宇田英理沙／2026年',
     must_include: ['年間順位'],
     must_not_include: ['2026年以外の成績'],
@@ -281,6 +282,7 @@ describe('頼みを読み解いてから書く', () => {
     });
     assert.equal(calls, 3);
     assert.match(prompts[1], /入れないこと: 2026年以外の成績/);
+    assert.match(prompts[1], /書きぶり: ていねいで前向き/);
     assert.match(prompts[1], /構成: 表題 → 総括 → 大会別の戦績/);
     assert.match(prompts[2], /下書き:\n下書き（2025年は80位）/);
     assert.equal(r.reply, '2026年度 PERFECT 戦績報告書…');
