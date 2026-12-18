@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { Chip } from '@/components/chip';
+import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Categories, StatusLabels } from '@/lib/categories';
-import { isValidTime } from '@/lib/date';
+import { isValidTime, shiftEnd } from '@/lib/date';
 import { validateEvent } from '@/lib/events';
 import type { CalendarEvent, EventInput, EventStatus } from '@/lib/types';
 
@@ -88,12 +89,23 @@ export function EventForm({
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  /** 開始を動かすと、終了も同じだけ動かして予定の長さを保つ */
+  const moveStart = (startDate: string, startTime: string) =>
+    setForm((f) => {
+      const [endDate, endTime] = shiftEnd(
+        `${f.startDate}T${f.startTime}`,
+        `${startDate}T${startTime}`,
+        `${f.endDate}T${f.endTime}`,
+      ).split('T');
+      return { ...f, startDate, startTime, endDate, endTime };
+    });
+
   const submit = () => {
     const input = fromForm(form);
     const problems = validateEvent(input);
     if (!form.allDay) {
-      if (!isValidTime(form.startTime)) problems.push('開始の時刻は 18:00 の形で入れてください');
-      if (!isValidTime(form.endTime)) problems.push('終了の時刻は 18:00 の形で入れてください');
+      if (!isValidTime(form.startTime)) problems.push('開始の時刻が正しくありません');
+      if (!isValidTime(form.endTime)) problems.push('終了の時刻が正しくありません');
     }
     setErrors(problems);
     if (problems.length === 0) onSubmit(input);
@@ -140,45 +152,45 @@ export function EventForm({
 
         <Label>開始</Label>
         <View style={styles.dateRow}>
-          <TextInput
-            value={form.startDate}
-            onChangeText={(v) => set('startDate', v)}
-            placeholder="2026-12-18"
-            placeholderTextColor={theme.textSecondary}
-            style={[inputStyle, styles.date]}
-            inputMode="numeric"
-          />
-          {!form.allDay && (
-            <TextInput
-              value={form.startTime}
-              onChangeText={(v) => set('startTime', v)}
-              placeholder="10:00"
-              placeholderTextColor={theme.textSecondary}
-              style={[inputStyle, styles.time]}
-              inputMode="numeric"
+          <View style={styles.date}>
+            <DateField
+              mode="date"
+              value={form.startDate}
+              onChange={(v) => moveStart(v, form.startTime)}
+              accessibilityLabel="開始の日付"
             />
+          </View>
+          {!form.allDay && (
+            <View style={styles.time}>
+              <DateField
+                mode="time"
+                value={form.startTime}
+                onChange={(v) => moveStart(form.startDate, v)}
+                accessibilityLabel="開始の時刻"
+              />
+            </View>
           )}
         </View>
 
         <Label>終了</Label>
         <View style={styles.dateRow}>
-          <TextInput
-            value={form.endDate}
-            onChangeText={(v) => set('endDate', v)}
-            placeholder="2026-12-18"
-            placeholderTextColor={theme.textSecondary}
-            style={[inputStyle, styles.date]}
-            inputMode="numeric"
-          />
-          {!form.allDay && (
-            <TextInput
-              value={form.endTime}
-              onChangeText={(v) => set('endTime', v)}
-              placeholder="11:00"
-              placeholderTextColor={theme.textSecondary}
-              style={[inputStyle, styles.time]}
-              inputMode="numeric"
+          <View style={styles.date}>
+            <DateField
+              mode="date"
+              value={form.endDate}
+              onChange={(v) => set('endDate', v)}
+              accessibilityLabel="終了の日付"
             />
+          </View>
+          {!form.allDay && (
+            <View style={styles.time}>
+              <DateField
+                mode="time"
+                value={form.endTime}
+                onChange={(v) => set('endTime', v)}
+                accessibilityLabel="終了の時刻"
+              />
+            </View>
           )}
         </View>
 
@@ -262,8 +274,8 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
   },
   dateRow: { flexDirection: 'row', gap: Spacing.two },
-  date: { flex: 2, minWidth: 0 },
-  time: { flex: 1, minWidth: 0 },
+  date: { flex: 3, minWidth: 0 },
+  time: { flex: 2, minWidth: 0 },
   memo: { minHeight: 96, textAlignVertical: 'top' },
   errors: { gap: Spacing.half },
   submit: { marginTop: Spacing.three, padding: Spacing.three, borderRadius: Spacing.three, alignItems: 'center' },
