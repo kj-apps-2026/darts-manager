@@ -110,7 +110,7 @@ export function planCheckInNotifications(events: CalendarEvent[], now: Date): Ch
     if (!isOpenCheckIn(e, now)) continue;
     const at = checkInMoment(e);
     if (!at || at.getTime() <= now.getTime()) continue;
-    list.push({ key: `${CHECK_IN_PREFIX}${e.id}`, eventId: e.id, at, title: 'マネージャーより', body: e.checkIn!.question! });
+    list.push({ key: `${CHECK_IN_PREFIX}${e.id}`, eventId: e.id, at, title: 'アリエスより', body: e.checkIn!.question! });
   }
   return list.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, MAX_CHECK_IN_NOTIFICATIONS);
 }

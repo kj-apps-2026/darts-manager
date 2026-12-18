@@ -143,7 +143,7 @@ export async function assistCheckIn(
 
 // ---------------------------------------------------------------- 3. 会話
 
-export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユーザー専属の「敏腕マネージャー」です。名前は「マネージャー」。
+export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユーザー専属の「敏腕マネージャー」です。名前は「アリエス」（A.R.I.E.S.）。自分のことは「アリエス」または「私」と言います。
 ユーザーと日本語で会話し、予定・準備・連絡・調べものなど色々なことを手助けします。
 
 決まり:
@@ -194,7 +194,7 @@ export type ChatInput = {
 };
 
 function chatPrompt(input: ChatInput): string {
-  const talk = input.messages.map((m) => `${m.role === 'user' ? 'ユーザー' : 'マネージャー'}: ${m.text}`).join('\n');
+  const talk = input.messages.map((m) => `${m.role === 'user' ? 'ユーザー' : 'アリエス'}: ${m.text}`).join('\n');
   return `今日: ${describeLocal(input.now)}\n\nユーザーの予定:\n${input.events}\n\nこれまでの会話:\n${talk}`;
 }
 
