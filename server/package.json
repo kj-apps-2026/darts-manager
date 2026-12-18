@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
+    "@google/genai": "^3.11.1",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },

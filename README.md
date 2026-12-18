@@ -30,19 +30,26 @@ npm run web      # ブラウザで確認する
 
 ## 文字入力（AI 読み取り）サーバー
 
-文字入力の読み取りは、`server/` の小さなサーバーが Claude（Anthropic の AI）に頼んで行います。
+文字入力の読み取りは、`server/` の小さなサーバーが AI に頼んで行います。
 AI を使うためのキー（API キー）はアプリに入れると盗まれるので、サーバーだけが持ちます。
 いまは開発用として、Metro と同じ PC で動かします（同じ Wi-Fi の iPhone から自動でつながります）。
+
+使う AI は `server/.env` の `LLM_PROVIDER` で切り替えます。
+
+| LLM_PROVIDER | AI | 使う場面 |
+| --- | --- | --- |
+| `gemini`（既定） | Google Gemini 3.5 Flash-Lite | 開発中、無料枠で試す |
+| `claude` | Claude Haiku 5.5 | Max の API クレジットや前払いがあるとき。リリース向け |
 
 ```bash
 cd server
 npm install
 copy .env.example .env   # Mac/Linux は cp .env.example .env
-# .env をメモ帳で開き、ANTHROPIC_API_KEY= のあとにキーを貼る（チャットには貼らない）
-npm start                # 「予定の読み取りサーバー: http://0.0.0.0:8787」と出れば OK
+# .env をメモ帳で開き、GEMINI_API_KEY= のあとにキーを貼る（チャットには貼らない）
+npm start                # 「予定の読み取りサーバー: http://0.0.0.0:8787（AI: gemini）」と出れば OK
 ```
 
-- 使うモデルは `.env` の `LLM_MODEL` で切り替えます（`claude-haiku-5-5` か `claude-opus-5-5`）
+- Gemini の無料枠は回数に上限があり、送った内容が Google のサービス改善に使われることがあります。本物の個人の予定は入れず、お試しの文で使ってください
 - Windows で「ファイアウォールで Node.js のアクセスを許可しますか」と出たら、プライベートネットワークを許可します
 - 別の場所のサーバーを使うときは、アプリ側の `.env` に `EXPO_PUBLIC_PARSER_URL=https://...` を書きます
 - ストアに出す前に、このサーバーをクラウドに移す必要があります

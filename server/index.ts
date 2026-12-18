@@ -5,11 +5,10 @@
  *   POST /parse  { "text": "来週水曜の10時から2時間、オンラインで定例MTG", "now": "...", "timeZone": "Asia/Tokyo" }
  *   → { "title": "定例MTG", "start_datetime": "...", "end_datetime": "...", "location": "オンライン", ... }
  */
-import Anthropic from '@anthropic-ai/sdk';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import { MAX_TEXT_LENGTH } from '../src/lib/nl-event.ts';
-import { parseEventText, ParseError } from './llm.ts';
+import { parseEventText, ParseError, PROVIDER, ProviderError } from './llm.ts';
 
 const PORT = Number(process.env.PORT || 8787);
 
@@ -58,22 +57,16 @@ const server = createServer(async (req, res) => {
     const now = typeof body.now === 'string' && !Number.isNaN(Date.parse(body.now)) ? new Date(body.now) : new Date();
     const timeZone = typeof body.timeZone === 'string' && isTimeZone(body.timeZone) ? body.timeZone : 'Asia/Tokyo';
 
-    if (!process.env.ANTHROPIC_API_KEY) {
-      return send(res, 500, { error: 'サーバーに AI のキーが設定されていません（server/.env）' });
-    }
     const started = Date.now();
     const event = await parseEventText(text, now, timeZone);
     console.log(`[parse] ${Date.now() - started}ms ${JSON.stringify(text)} → ${JSON.stringify(event)}`);
     return send(res, 200, event);
   } catch (error) {
     if (error instanceof ParseError) return send(res, 422, { error: error.message });
-    if (error instanceof Anthropic.AuthenticationError) {
-      console.error('[parse] API キーが正しくありません。server/.env を確認してください');
-      return send(res, 500, { error: 'サーバーの設定に問題があります' });
-    }
-    if (error instanceof Anthropic.RateLimitError) return send(res, 429, { error: '混み合っています。少し待ってください' });
-    if (error instanceof Anthropic.APIError) {
-      console.error(`[parse] AI の API エラー ${error.status}: ${error.message}`);
+    if (error instanceof ProviderError) {
+      console.error(`[parse] ${error.message}（server/.env を確認してください）`);
+      if (error.status === 429) return send(res, 429, { error: 'AI の利用回数の上限です。少し待ってください' });
+      if (error.status === 500) return send(res, 500, { error: 'サーバーの AI の設定に問題があります' });
       return send(res, 502, { error: 'AI からの返事に失敗しました' });
     }
     console.error('[parse]', error);
@@ -81,8 +74,9 @@ const server = createServer(async (req, res) => {
   }
 });
 
-if (!process.env.ANTHROPIC_API_KEY) {
-  console.warn('ANTHROPIC_API_KEY がありません。server/.env.example を .env にコピーしてキーを入れてください');
+const keyName = PROVIDER === 'claude' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY';
+if (!process.env[keyName]) {
+  console.warn(`${keyName} がありません。server/.env.example を .env にコピーしてキーを入れてください`);
 }
 // 0.0.0.0 = 同じ Wi-Fi の iPhone からもつながるようにする
-server.listen(PORT, '0.0.0.0', () => console.log(`予定の読み取りサーバー: http://0.0.0.0:${PORT}`));
+server.listen(PORT, '0.0.0.0', () => console.log(`予定の読み取りサーバー: http://0.0.0.0:${PORT}（AI: ${PROVIDER}）`));
