@@ -61,8 +61,12 @@ needed を false にするのは、いつもの練習・仕事・会議・通院
 - question は、マネージャーとして丁寧に、短く1〜2文で。日付は「25日の」のように日にちで、一緒の人は「エリサさん」のように「さん」を付けます。
   最後に、こちらで手伝えることを申し出ます（例「上映スケジュールや予約のページまでお調べしましょうか？」）。
   例：「25日のエリサさんとの横浜での映画、映画館と観る作品は決まりましたか？上映スケジュールや予約のページまでお調べしましょうか？」
-- search_query は、決めるのに役立つ候補を Web で探すための日本語の検索語です（例「横浜 映画館 上映スケジュール 12月25日」）。
-  予定の場所・日付を入れます。Web で調べても役に立たないときは null。
+- 種類（category）はアプリが推測したもので、間違っていることがあります。予定の名前とメモを優先して読みます。
+- enough_clues は、Web で調べて役に立つだけの手がかり（場所、または店・大会・作品などの具体的な名前）が予定にあるかです。
+  例：「エリサと横浜で映画」→ true（場所と何をするかがある）。「遊ぶ皆と」「大会」「打ち合わせ」→ false（何を・どこでが書いていない）。
+- enough_clues が false のときは、search_query を null にし、question では調べる申し出をせず、足りないこと（どこで・何を など）を聞くだけにします。
+- search_query は、enough_clues が true のときだけ、決めるのに役立つ候補を Web で探すための日本語の検索語です（例「横浜 映画館 上映スケジュール 12月25日」）。
+  予定の場所や名前を必ず入れます。Web で調べても役に立たないときは null。
 - drafts は、予定に一緒の人の名前が書いてあるときだけ、その人に送る LINE の短い文面を1つ作ります（to にその名前）。
   相談するための文面にし、決まっていないことは決めつけません（例「25日の映画、どこの映画館にする？観たいのある？」）。
   一緒の人が書かれていなければ空の配列。
@@ -71,6 +75,7 @@ needed を false にするのは、いつもの練習・仕事・会議・通院
 const CheckInSchema = z.object({
   needed: z.boolean(),
   question: z.string().nullable(),
+  enough_clues: z.boolean(),
   search_query: z.string().nullable(),
   drafts: z.array(z.object({ to: z.string().nullable(), text: z.string() })),
 });
@@ -89,7 +94,9 @@ export function buildCheckInPrompt(event: CheckInEvent, now: string): string {
 export async function judgeCheckIn(event: CheckInEvent, now: string, deps: Deps = {}): Promise<CheckInJudgement> {
   const ask = deps.ask ?? generateJson;
   const r = await ask(CHECK_IN_PROMPT, buildCheckInPrompt(event, now), CheckInSchema);
-  return { needed: r.needed, question: r.question, searchQuery: r.search_query, drafts: r.drafts };
+  // 手がかりが少ない予定を調べると、関係のない候補ばかり出るので、聞くだけにする
+  const searchQuery = r.enough_clues ? r.search_query : null;
+  return { needed: r.needed, question: r.question, searchQuery, drafts: r.drafts };
 }
 
 // ---------------------------------------------------------------- 2. 声かけの手伝い（Web で調べる）

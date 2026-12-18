@@ -157,9 +157,18 @@ describe('声かけの判断（サーバー）', () => {
     const j = await judgeCheckIn(
       { title: 'エリサと映画', start: '2026-12-25T00:00', allDay: true, location: '横浜', memo: null, category: '遊び' },
       '2026-12-18T22:00',
-      { ask: (async () => ({ needed: true, question: QUESTION, search_query: '横浜 映画', drafts: [] })) as never },
+      { ask: (async () => ({ needed: true, question: QUESTION, enough_clues: true, search_query: '横浜 映画', drafts: [] })) as never },
     );
     assert.deepEqual(j, { needed: true, question: QUESTION, searchQuery: '横浜 映画', drafts: [] });
+  });
+  it('手がかりが少ない予定は調べない（聞くだけ）', async () => {
+    const j = await judgeCheckIn(
+      { title: '遊ぶ皆と', start: '2026-12-25T00:00', allDay: true, location: null, memo: null, category: '大会' },
+      '2026-12-19T04:00',
+      { ask: (async () => ({ needed: true, question: '25日はどこで何をしますか？', enough_clues: false, search_query: '12月25日 大会', drafts: [] })) as never },
+    );
+    assert.equal(j.searchQuery, null);
+    assert.equal(j.question, '25日はどこで何をしますか？');
   });
   it('describeLocal', () => assert.equal(describeLocal('2026-12-25T18:30'), '2026-12-25(金) 18:30'));
 });
