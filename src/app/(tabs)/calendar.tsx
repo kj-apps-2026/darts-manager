@@ -29,8 +29,8 @@ import { buildMonthList, monthIndexAt, monthIndexOf } from '@/lib/month-list';
 const MONTHS_AROUND = 120;
 /** iPhone の下のタブ（浮いているバー）の、ホームバーより上の高さのめやす */
 const TAB_BAR_HEIGHT_IOS = 62;
-/** 下の「選んだ日の予定」欄の高さ */
-const DAY_PANEL_HEIGHT = 190;
+/** 下の「選んだ日の予定」欄の高さ（日付＋予定 1 件ほど。多いときは欄の中でスクロール） */
+const DAY_PANEL_HEIGHT = 145;
 
 const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 
@@ -183,5 +183,5 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, textAlign: 'center', fontSize: 12, paddingVertical: Spacing.one },
   dayPanel: { borderTopWidth: StyleSheet.hairlineWidth },
   dayTitle: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
-  dayList: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: 72, gap: Spacing.two },
+  dayList: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: 40, gap: Spacing.two },
 });
