@@ -69,7 +69,8 @@ export async function jsonWithGemini<T>(
   if (!apiKey) throw new ProviderError('GEMINI_API_KEY がありません', 500);
   // GEMINI_BASE_URL はテスト用（ふだんは空のまま）
   const baseUrl = process.env.GEMINI_BASE_URL;
-  client ??= new GoogleGenAI({ apiKey, ...(baseUrl ? { httpOptions: { baseUrl } } : {}) });
+  // 遅いモデルや混雑で、返事がいつまでも来ないことがあるので、90秒で打ち切る
+  client ??= new GoogleGenAI({ apiKey, httpOptions: { timeout: 90_000, ...(baseUrl ? { baseUrl } : {}) } });
   const model = process.env.LLM_MODEL || 'gemini-3.5-flash-lite';
   let responseSchema = precomputedJsonSchema;
   if (!responseSchema) {
