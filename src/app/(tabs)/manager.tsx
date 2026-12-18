@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckInCard } from '@/components/check-in-card';
 import { ThemedText } from '@/components/themed-text';
@@ -27,6 +27,9 @@ import { MAX_CHAT_TEXT, type ChatMessage } from '@/lib/manager-chat';
 import { requestChat } from '@/lib/nl-client';
 
 /** 何を話せばいいか迷わないよう、押すだけで話しかけられる例 */
+/** iPhone の下のタブ（浮いているバー）の、ホームバーより上の高さのめやす */
+const TAB_BAR_HEIGHT_IOS = 62;
+
 const SUGGESTIONS = ['今週の予定は？', '次の大会までにやることは？', '明日の予定を教えて'];
 
 /**
@@ -42,6 +45,9 @@ export default function ManagerScreen() {
   const [sending, setSending] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
+  const insets = useSafeAreaInsets();
+  // 下のタブ（iPhone では浮いている）に入力欄が隠れないよう、タブの高さ分を空ける
+  const tabSpace = Platform.OS === 'ios' ? insets.bottom + TAB_BAR_HEIGHT_IOS : BottomTabInset;
 
   const checkIns = useMemo(() => dueCheckIns(events, new Date()), [events]);
 
@@ -138,7 +144,7 @@ export default function ManagerScreen() {
           <View
             style={[
               styles.inputBar,
-              { borderColor: theme.border, paddingBottom: keyboard ? Spacing.two : BottomTabInset + Spacing.two },
+              { borderColor: theme.border, paddingBottom: keyboard ? Spacing.two : tabSpace + Spacing.two },
             ]}>
             <TextInput
               value={text}
