@@ -15,7 +15,7 @@
 export type AdSlotId =
   /** 予定表の月の見出しのすぐ下。AdMob「バナー」320×50（× で閉じられる） */
   | 'calendar-top'
-  /** 今日の画面のいちばん下。AdMob「大きいバナー」320×100 */
+  /** 今日の画面のいちばん下。AdMob「レクタングル（中）」300×250（動画も流せる） */
   | 'today-bottom'
   /** 確認の画面のいちばん下。AdMob「レクタングル（中）」300×250（動画も流せる） */
   | 'review-bottom';
@@ -25,7 +25,7 @@ export type AdSize = 'banner' | 'largeBanner' | 'rectangle';
 
 export const AdSlotSizes: Record<AdSlotId, AdSize> = {
   'calendar-top': 'banner',
-  'today-bottom': 'largeBanner',
+  'today-bottom': 'rectangle',
   'review-bottom': 'rectangle',
 };
 
