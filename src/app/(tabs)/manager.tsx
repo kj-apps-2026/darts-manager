@@ -114,7 +114,7 @@ export default function ManagerScreen() {
           <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Bubble
               role="manager"
-              text="FANです。あなたのマネージャーとして、お手伝いします。予定のこと、調べもの、連絡の文面づくりなど、なんでも話しかけてください。大事な予定の前には、こちらから声をかけます。"
+              text={"FANです。あなたのマネージャーとして、お手伝いします。予定のこと、調べもの、連絡の文面づくりなど、なんでも話しかけてください。大事な予定の前には、こちらから声をかけます。\n\n※ FANは AI（人工知能）です。人ではありません。間違えることもあるので、大事なことは出どころのページなどで確かめてください。"}
             />
             {messages.length === 0 && (
               <View style={styles.suggestions}>

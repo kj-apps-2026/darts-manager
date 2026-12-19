@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch } from 'react-native';
 
 import { SectionTitle } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { usePrivacySettings } from '@/hooks/use-privacy-settings';
+import { ACCOUNT_DELETION_URL } from '@/lib/legal';
 
 /**
  * ログインの方法。姉妹サービス（ProDartsMap・Dartrip）と同じ形にそろえる。
@@ -24,6 +26,7 @@ const SIGN_IN_METHODS = [
  * 規約・ポリシーをいつでも読めるようにする。登録と退会は仕組みがつながってから動かす。
  */
 export default function AccountScreen() {
+  const privacy = usePrivacySettings();
   return (
     <ThemedView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -43,6 +46,27 @@ export default function AccountScreen() {
           </ThemedView>
         ))}
 
+        <SectionTitle>プライバシー</SectionTitle>
+        {/* プライバシーポリシー 8. で約束している「いつでもオフにできる」スイッチ */}
+        <ThemedView type="backgroundElement" style={styles.card}>
+          <ThemedView type="backgroundElement" style={styles.switchRow}>
+            <ThemedText type="smallBold" style={styles.flex}>
+              関心の分析と、関心に合わせた広告
+            </ThemedText>
+            <Switch
+              value={privacy.personalization}
+              onValueChange={privacy.setPersonalization}
+              disabled={!privacy.loaded || privacy.isMinor}
+              accessibilityLabel="関心の分析と、関心に合わせた広告"
+            />
+          </ThemedView>
+          <ThemedText type="small" themeColor="textSecondary">
+            {privacy.isMinor
+              ? '18歳未満の方は、関心の分析と、関心に合わせた広告の対象になりません（いつもオフです）。'
+              : '予定や FAN との会話から、関心のある分野（例：ダーツの大会、映画）を分析し、おすすめや広告に使います。オフにしても広告は出ますが、関心に合わせたものではなくなります。'}
+          </ThemedText>
+        </ThemedView>
+
         <SectionTitle>規約とポリシー</SectionTitle>
         <Pressable onPress={() => router.push('/legal/terms')} accessibilityRole="link">
           <ThemedView type="backgroundElement" style={styles.row}>
@@ -60,6 +84,12 @@ export default function AccountScreen() {
           <ThemedView type="backgroundElement" style={styles.row}>
             <ThemedText type="small">運営者情報・特定商取引法に基づく表記</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">›</ThemedText>
+          </ThemedView>
+        </Pressable>
+        <Pressable onPress={() => Linking.openURL(ACCOUNT_DELETION_URL)} accessibilityRole="link">
+          <ThemedView type="backgroundElement" style={styles.row}>
+            <ThemedText type="small">アカウントと情報の削除の申請</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">↗</ThemedText>
           </ThemedView>
         </Pressable>
       </ScrollView>
@@ -85,4 +115,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   disabled: { opacity: 0.5 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  flex: { flex: 1 },
 });

@@ -2,18 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
 import { LEGAL_VERSION, needsConsent } from '@/lib/legal';
+import { AGE_GROUP_KEY, type AgeGroup } from '@/lib/privacy-settings';
+
+export { AGE_GROUP_KEY, type AgeGroup };
 
 const STORAGE_KEY = 'aries.legal.acceptedVersion';
 /** 同意した日時（ISO 形式）。どの版にいつ同意したかを記録しておく */
 const ACCEPTED_AT_KEY = 'aries.legal.acceptedAt';
-/**
- * 同意画面で選んだ年齢の区分。18歳未満は Gemini API の規約で使えないため、
- * AI の機能を年齢で切り替えるときにここを見る。
- */
-export const AGE_GROUP_KEY = 'fanaries.ageGroup';
-
-export type AgeGroup = 'adult' | 'minor';
-
 /**
  * 利用規約・プライバシーポリシーへの同意を端末に覚えておく。
  * loaded が false の間は、まだ読み込み中（同意画面は出さない）。

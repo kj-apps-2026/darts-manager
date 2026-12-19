@@ -17,10 +17,11 @@ import {
 import type { AttachmentPayload } from '../src/lib/attachments.ts';
 import type { ChatReply, ChatRole } from '../src/lib/manager-chat.ts';
 import { quoteInPage } from '../src/lib/web-lookup.ts';
-import { generateJson } from './llm.ts';
+import { type Audience, generateJson } from './llm.ts';
 import { searchWeb, type SearchPage } from './search.ts';
 
-type Deps = { search?: typeof searchWeb; ask?: typeof generateJson };
+/** audience = 利用者の年齢の区分（18歳未満は Claude と子ども向けの決まりを使う）。テストでは search と ask を差し替える */
+type Deps = { search?: typeof searchWeb; ask?: typeof generateJson; audience?: Audience };
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -94,7 +95,7 @@ export function buildCheckInPrompt(event: CheckInEvent, now: string): string {
 
 export async function judgeCheckIn(event: CheckInEvent, now: string, deps: Deps = {}): Promise<CheckInJudgement> {
   const ask = deps.ask ?? generateJson;
-  const r = await ask(CHECK_IN_PROMPT, buildCheckInPrompt(event, now), CheckInSchema);
+  const r = await ask(CHECK_IN_PROMPT, buildCheckInPrompt(event, now), CheckInSchema, [], { tier: 'light', audience: deps.audience });
   // 手がかりが少ない予定を調べると、関係のない候補ばかり出るので、聞くだけにする
   const searchQuery = r.enough_clues ? r.search_query : null;
   return { needed: r.needed, question: r.question, searchQuery, drafts: r.drafts };
@@ -135,7 +136,7 @@ export async function assistCheckIn(
   const sources = pages.map((p) => ({ title: p.title, url: p.url }));
   if (pages.length === 0) return { options: [], sources, note: 'Web で見つかりませんでした' };
   const user = `${buildCheckInPrompt(input.event, now)}\nマネージャーの声かけ: ${input.question}\n\n見つけたページ:\n\n${pagesText(pages)}`;
-  const found = await ask(ASSIST_PROMPT, user, AssistSchema);
+  const found = await ask(ASSIST_PROMPT, user, AssistSchema, [], { tier: 'light', audience: deps.audience });
   const options: AssistOption[] = found.options.flatMap((o) => {
     const page = pages[o.source - 1];
     if (!page) return [];
@@ -274,14 +275,16 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
   const search = deps.search ?? searchWeb;
   // 1. 頼みを読み解く（と、Web がいらなければそのまま答える）
   const files = input.files ?? [];
-  const first = await ask(CHAT_PROMPT, chatPrompt(input), ChatSchema, files);
+  // 会話は、頼みを汲み取って書く力がいるので、強いモデル（smart）を使う
+  const opts = { tier: 'smart' as const, audience: deps.audience };
+  const first = await ask(CHAT_PROMPT, chatPrompt(input), ChatSchema, files, opts);
   const u = first.understanding;
   const understood = u.intent === 'document' || u.intent === 'question' ? u.goal.trim() || null : null;
   const eventText = first.event_text?.trim() || null;
   const queries = [...new Set(first.web_searches.map((q) => q.trim()).filter(Boolean))].slice(0, MAX_QUERIES);
   if (queries.length === 0) {
     const reply = first.reply.trim() || 'すみません、うまく答えられませんでした。';
-    return { reply: await review(ask, input, u, reply), sources: [], eventText, understood };
+    return { reply: await review(ask, input, u, reply, opts), sources: [], eventText, understood };
   }
 
   // 2. 検索語ごとに調べ（同時に）、同じページは1つにまとめる
@@ -310,9 +313,10 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
     `${chatPrompt(input)}\n\n依頼の理解:\n${describeUnderstanding(u)}\n\n調べた言葉: 「${query}」\n\n見つけたページ:\n\n${pagesText(pages)}`,
     ChatAnswerSchema,
     files,
+    opts,
   );
   // 4. 文書なら、頼みに応えているかを確かめて直す
-  const reply = await review(ask, input, u, answer.reply.trim());
+  const reply = await review(ask, input, u, answer.reply.trim(), opts);
 
   // 根拠の文が本当にページにあるものだけを出どころにする
   const verified = new Map<string, { title: string; url: string }>();
@@ -332,13 +336,21 @@ export async function chatWithManager(input: ChatInput, deps: Deps = {}): Promis
 }
 
 /** 文書のときだけ、下書きが依頼の理解に応えているかを確かめ、直した版を返す（失敗したら下書きのまま） */
-async function review(ask: typeof generateJson, input: ChatInput, u: Understanding, draft: string): Promise<string> {
+async function review(
+  ask: typeof generateJson,
+  input: ChatInput,
+  u: Understanding,
+  draft: string,
+  opts: { tier: 'smart'; audience?: Audience },
+): Promise<string> {
   if (u.intent !== 'document' || !draft) return draft;
   try {
     const r = await ask(
       REVIEW_PROMPT,
       `${chatPrompt(input)}\n\n依頼の理解:\n${describeUnderstanding(u)}\n\n下書き:\n${draft}`,
       ReviewSchema,
+      [],
+      opts,
     );
     if (r.problems.length) console.log(`[chat] 見直しで直したこと: ${r.problems.join(' / ')}`);
     return r.revised.trim() || draft;

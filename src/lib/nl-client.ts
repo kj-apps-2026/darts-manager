@@ -2,6 +2,7 @@
  * アプリから「予定の読み取りサーバー」(server/) を呼ぶ部分。
  * AI のキーはアプリに入れず、サーバーだけが持つ。
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 
 import type { AttachmentPayload } from './attachments';
@@ -10,6 +11,7 @@ import { type CheckInJudgement, isAssist, isCheckInJudgement } from './check-in'
 import { toLocalIso } from './date';
 import { type ChatMessage, type ChatReply, eventsContext, historyForServer, isChatReply } from './manager-chat';
 import { isParsedEvent, type ParsedEvent } from './nl-event';
+import { AGE_GROUP_KEY, type AgeGroup, toAudience } from './privacy-settings';
 import type { CalendarEvent } from './types';
 import { isWebLookup, type WebLookup } from './web-lookup';
 
@@ -26,6 +28,18 @@ export function parserUrl(): string | null {
   if (host) return `http://${host}:${PORT}`;
   if (typeof window !== 'undefined' && window.location?.hostname) return `http://${window.location.hostname}:${PORT}`;
   return null;
+}
+
+/**
+ * サーバーに送る年齢の区分（同意画面で選んだもの）。読めなければ 18歳未満として扱う。
+ * サーバーは 18歳未満には必ず Claude と子ども向けの決まりを使う（Gemini の規約のため）。
+ */
+async function audience(): Promise<AgeGroup> {
+  try {
+    return toAudience(await AsyncStorage.getItem(AGE_GROUP_KEY));
+  } catch {
+    return 'minor';
+  }
 }
 
 function deviceTimeZone(): string {
@@ -54,7 +68,7 @@ export async function requestParse(text: string, signal?: AbortSignal): Promise<
     res = await fetch(`${base}/parse`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, now: new Date().toISOString(), timeZone: deviceTimeZone() }),
+      body: JSON.stringify({ text, now: new Date().toISOString(), timeZone: deviceTimeZone(), audience: await audience() }),
       signal: controller.signal,
     });
   } catch {
@@ -88,7 +102,7 @@ export async function requestLookup(event: { title: string; date: string | null;
     res = await fetch(`${base}/lookup`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(event),
+      body: JSON.stringify({ ...event, audience: await audience() }),
       signal: controller.signal,
     });
   } catch {
@@ -106,7 +120,7 @@ export async function requestLookup(event: { title: string; date: string | null;
 }
 
 /** サーバーに JSON を送り、答えを check で確かめて返す。失敗したら日本語のメッセージで Error を投げる */
-async function postJson<T>(path: string, payload: unknown, check: (v: unknown) => v is T, timeoutMs: number): Promise<T> {
+async function postJson<T>(path: string, payload: Record<string, unknown>, check: (v: unknown) => v is T, timeoutMs: number): Promise<T> {
   const base = parserUrl();
   if (!base) throw new Error('サーバーの場所がわかりません');
   const controller = new AbortController();
@@ -116,7 +130,7 @@ async function postJson<T>(path: string, payload: unknown, check: (v: unknown) =
     res = await fetch(`${base}${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, audience: await audience() }),
       signal: controller.signal,
     });
   } catch {
