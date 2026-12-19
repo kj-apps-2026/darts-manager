@@ -4,6 +4,7 @@
  */
 import Constants from 'expo-constants';
 
+import type { AttachmentPayload } from './attachments';
 import { Categories } from './categories';
 import { type CheckInJudgement, isAssist, isCheckInJudgement } from './check-in';
 import { toLocalIso } from './date';
@@ -159,13 +160,30 @@ export function requestAssist(event: CalendarEvent, question: string, searchQuer
   );
 }
 
-/** マネージャーと話す */
-export function requestChat(messages: ChatMessage[], events: CalendarEvent[]): Promise<ChatReply> {
+/** マネージャーと話す。files は最後の話しかけに付けた写真・ファイル */
+export function requestChat(messages: ChatMessage[], events: CalendarEvent[], files: AttachmentPayload[] = []): Promise<ChatReply> {
   const now = new Date();
   return postJson(
     '/chat',
-    { messages: historyForServer(messages), events: eventsContext(events, now), now: toLocalIso(now) },
+    {
+      messages: historyForServer(messages),
+      events: eventsContext(events, now),
+      now: toLocalIso(now),
+      ...(files.length ? { files } : {}),
+    },
     isChatReply,
+    // 添付があると、送るのも AI が読むのも時間がかかる
+    files.length ? 120_000 : 60_000,
+  );
+}
+
+/** 録った声をサーバーに送り、文字にしてもらう */
+export async function requestTranscript(audio: { mimeType: string; data: string }): Promise<string> {
+  const r = await postJson(
+    '/transcribe',
+    { audio },
+    (v): v is { text: string } => !!v && typeof (v as { text?: unknown }).text === 'string',
     60_000,
   );
+  return r.text;
 }

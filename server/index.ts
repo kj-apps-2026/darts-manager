@@ -10,13 +10,17 @@
  *
  *   POST /check-in  { "event": {...}, "now": "2026-12-18T22:20" } → マネージャーの声かけ（いるかどうか・文・検索語・文面案）
  *   POST /assist    { "event": {...}, "question": "...", "searchQuery": "...", "now": "..." } → Web で見つけた候補
- *   POST /chat      { "messages": [...], "events": "予定の一覧", "now": "..." } → マネージャーの返事
+ *   POST /chat      { "messages": [...], "events": "予定の一覧", "now": "...", "files": [{ name, mimeType, data(Base64) }] }
+ *                   → マネージャーの返事（files は写真・PDF・テキスト。なくてもよい）
+ *   POST /transcribe { "audio": { "mimeType": "audio/wav", "data": "Base64" } } → { "text": "文字にした声" }
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
+import { AttachmentError, readAttachments, readAudio } from '../src/lib/attachments.ts';
 import { MAX_TEXT_LENGTH } from '../src/lib/nl-event.ts';
 import { parseEventText, ParseError, PROVIDER, ProviderError } from './llm.ts';
 import { assistCheckIn, chatWithManager, type CheckInEvent, judgeCheckIn } from './manager.ts';
+import { transcribe } from './transcribe.ts';
 import { lookupOnWeb } from './web-lookup.ts';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -31,11 +35,15 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+/** ふつうに受け取る大きさの上限（文字数）。写真やファイル、音声が付くところだけ大きくする */
+const SMALL_BODY = 60_000;
+const LARGE_BODY = 20_000_000;
+
+async function readJson(req: IncomingMessage, limit = SMALL_BODY): Promise<unknown> {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 60_000) throw new ParseError('送られた内容が大きすぎます');
+    if (raw.length > limit) throw new ParseError('送られた内容が大きすぎます');
   }
   try {
     return JSON.parse(raw);
@@ -88,7 +96,7 @@ function readMessages(v: unknown): { role: 'user' | 'manager'; text: string }[] 
     .slice(-12)
     .flatMap((m) => {
       const o = m as Record<string, unknown> | null;
-      const text = str(o?.text, 1000);
+      const text = str(o?.text, 1300); // 文（1000文字まで）＋添付のしるし
       const role = o?.role === 'manager' ? 'manager' : o?.role === 'user' ? 'user' : null;
       return text && role ? [{ role, text }] : [];
     });
@@ -97,12 +105,21 @@ function readMessages(v: unknown): { role: 'user' | 'manager'; text: string }[] 
 const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, null);
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true });
-  const routes = ['/parse', '/lookup', '/check-in', '/assist', '/chat'];
+  const routes = ['/parse', '/lookup', '/check-in', '/assist', '/chat', '/transcribe'];
   if (req.method !== 'POST' || !routes.includes(req.url ?? '')) {
     return send(res, 404, { error: '見つかりません' });
   }
 
   try {
+    if (req.url === '/transcribe') {
+      const body = (await readJson(req, LARGE_BODY)) as Record<string, unknown>;
+      const audio = readAudio(body.audio);
+      const started = Date.now();
+      const text = await transcribe(audio);
+      console.log(`[transcribe] ${Date.now() - started}ms → ${JSON.stringify(text.slice(0, 80))}`);
+      return send(res, 200, { text });
+    }
+
     if (req.url === '/lookup') {
       const body = (await readJson(req)) as { title?: unknown; date?: unknown; location?: unknown };
       const title = typeof body.title === 'string' ? body.title.trim().slice(0, 200) : '';
@@ -116,7 +133,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.url === '/check-in' || req.url === '/assist' || req.url === '/chat') {
-      const body = (await readJson(req)) as Record<string, unknown>;
+      const body = (await readJson(req, req.url === '/chat' ? LARGE_BODY : SMALL_BODY)) as Record<string, unknown>;
       const now = localNow(body.now);
       const started = Date.now();
       if (req.url === '/chat') {
@@ -125,8 +142,10 @@ const server = createServer(async (req, res) => {
           return send(res, 400, { error: '話しかける文を入れてください' });
         }
         const events = str(body.events, 20_000) ?? '（予定はありません）';
-        const reply = await chatWithManager({ messages, events, now });
-        console.log(`[chat] ${Date.now() - started}ms ${JSON.stringify(messages[messages.length - 1].text)} → ${JSON.stringify(reply.reply.slice(0, 80))}`);
+        const files = readAttachments(body.files);
+        const reply = await chatWithManager({ messages, events, now, files });
+        const attached = files.length ? `（添付${files.length}件）` : '';
+        console.log(`[chat] ${Date.now() - started}ms ${JSON.stringify(messages[messages.length - 1].text)}${attached} → ${JSON.stringify(reply.reply.slice(0, 80))}`);
         return send(res, 200, reply);
       }
       const event = readCheckInEvent(body.event);
@@ -156,10 +175,13 @@ const server = createServer(async (req, res) => {
     console.log(`[parse] ${Date.now() - started}ms ${JSON.stringify(text)} → ${JSON.stringify(event)}`);
     return send(res, 200, event);
   } catch (error) {
-    if (error instanceof ParseError) return send(res, 422, { error: error.message });
+    if (error instanceof ParseError || error instanceof AttachmentError) return send(res, 422, { error: error.message });
     if (error instanceof ProviderError) {
       console.error(`[${req.url?.slice(1)}] ${error.message}${error.status === 500 ? '（server/.env を確認してください）' : ''}`);
       if (error.status === 429) return send(res, 429, { error: `${error.message}。少し待ってください` });
+      if (error.status === 500 && req.url === '/transcribe' && error.message.includes('GEMINI')) {
+        return send(res, 500, { error: '音声入力には、PC の server/.env に Gemini のキー（GEMINI_API_KEY）が必要です' });
+      }
       if (error.status === 500 && error.message.includes('TAVILY')) {
         return send(res, 500, { error: 'Web で調べるには、PC の server/.env に Tavily のキー（TAVILY_API_KEY）が必要です' });
       }
