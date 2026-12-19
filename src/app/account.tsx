@@ -6,8 +6,17 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
-/** 登録の方法。仕組み（Supabase など）がつながるまでは「準備中」で押せない */
-const SIGN_IN_METHODS = ['Apple でサインイン', 'Google でサインイン', 'メールで登録'];
+/**
+ * ログインの方法。姉妹サービス（ProDartsMap・Dartrip）と同じ形にそろえる。
+ * ProDartsMap のアカウントがあれば、そのままログインできる（Dartrip と同じ）。
+ * サーバーがつながるまでは「準備中」で押せない。
+ */
+const SIGN_IN_METHODS = [
+  'ProDartsMap でログイン',
+  'Google でログイン',
+  'Apple でサインイン',
+  'メールで確認コードを受け取る',
+];
 
 /**
  * アカウントと設定の画面。
@@ -44,6 +53,12 @@ export default function AccountScreen() {
         <Pressable onPress={() => router.push('/legal/privacy')} accessibilityRole="link">
           <ThemedView type="backgroundElement" style={styles.row}>
             <ThemedText type="small">プライバシーポリシー</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">›</ThemedText>
+          </ThemedView>
+        </Pressable>
+        <Pressable onPress={() => router.push('/legal/operator')} accessibilityRole="link">
+          <ThemedView type="backgroundElement" style={styles.row}>
+            <ThemedText type="small">運営者情報</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">›</ThemedText>
           </ThemedView>
         </Pressable>
