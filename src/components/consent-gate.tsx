@@ -27,7 +27,7 @@ export function ConsentGate() {
     <ThemedView style={styles.overlay}>
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText style={styles.title}>A.R.I.E.S. へようこそ</ThemedText>
+          <ThemedText style={styles.title}>FANaries へようこそ</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             登録しなくても、すぐに使い始められます。はじめに、利用規約とプライバシーポリシーをご確認ください。
           </ThemedText>
