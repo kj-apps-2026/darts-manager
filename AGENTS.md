@@ -42,9 +42,9 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## This project
 
-- A.R.I.E.S. (アリエス; repo name darts-manager): a calendar app for pro darts players (all plans: darts activities and daily life). UI text is Japanese.
+- FANaries (app name; the AI manager inside it is アリエス / A.R.I.E.S.; repo name darts-manager): a calendar app for pro darts players (all plans: darts activities and daily life). UI text is Japanese.
 - Events are stored on the device via AsyncStorage (`src/lib/event-store.tsx`). Keep the store interface when adding sync.
 - Pure logic lives in `src/lib/` and is tested with `npm test` (node:test + tsx). Run `npm run typecheck`, `npm run lint` and `npm test` before finishing.
 - Home Screen widget (iOS, `expo-widgets`): layout in `src/widgets/aries-widget.tsx` (runs in the widget runtime: no imports or outer constants inside the `'widget'` function), data from `src/lib/widget-model.ts`, synced by `src/hooks/use-home-widget.ts`. Not available in Expo Go; the hook does nothing there. See `docs/home-widget.md`.
 - Text inputs and the keyboard (app-wide rule): a scrolling screen with text inputs uses `KeyboardScrollView` (`src/components/keyboard-scroll-view.tsx`) instead of `ScrollView`. When the keyboard appears or changes, it scrolls once so the focused field's bottom sits `KeyboardClearance` (about 2.5 lines, `src/constants/theme.ts`) above the keyboard. Don't use `automaticallyAdjustKeyboardInsets` with it (that adds a second, separate scroll).
-- Brand assets: originals in `assets/brand/` (do not redraw or recolor).
+- Brand assets: FANaries originals in `assets/brand/fanaries/` (do not redraw or recolor). Colors: `assets/brand/fanaries/01_brand/brand_colors.json`.

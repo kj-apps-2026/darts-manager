@@ -7,8 +7,8 @@ import Animated, { FadeOut } from 'react-native-reanimated';
 const MIN_SHOW_MS = 1200;
 /** 消えるときのフェードの時間（ミリ秒） */
 const FADE_MS = 400;
-/** 横長ロゴの縦横比（1408×370） */
-const LOGO_RATIO = 1408 / 370;
+/** 横長ロゴの縦横比（1556×330） */
+const LOGO_RATIO = 1556 / 330;
 
 /**
  * アプリを開いたときに、横長のブランドロゴを白い画面で少しだけ見せる。
@@ -30,17 +30,17 @@ export function LaunchLogo({ ready }: { ready: boolean }) {
   return (
     <Animated.View exiting={FadeOut.duration(FADE_MS)} style={styles.overlay} pointerEvents="none">
       <Image
-        source={require('@/assets/images/aries-logo-horizontal.png')}
+        source={require('@/assets/images/fanaries-logo.png')}
         style={{ width: logoWidth, height: logoWidth / LOGO_RATIO }}
         contentFit="contain"
-        accessibilityLabel="A.R.I.E.S. Automated Routine & Intelligent Everyday Support"
+        accessibilityLabel="FANaries"
       />
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  // ロゴの白い背景と同じ白で画面をおおう（暗い設定でもロゴの見え方を変えない）
+  // 白で画面をおおう（暗い設定でもロゴの見え方を変えない）
   overlay: {
     position: 'absolute',
     top: 0,

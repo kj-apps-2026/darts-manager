@@ -14,7 +14,7 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
-    accent: '#16213E',
+    accent: '#25443D', // ブランド色 Deep Pine
     onAccent: '#FFFFFF',
     border: '#E0E1E6',
     sunday: '#D93036',
@@ -26,8 +26,8 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
-    accent: '#8DA4EF',
-    onAccent: '#0B1020',
+    accent: '#F2B49F', // ブランド色 Pink（暗い画面用）
+    onAccent: '#223E37',
     border: '#2E3135',
     sunday: '#FF6369',
     saturday: '#70B8FF',

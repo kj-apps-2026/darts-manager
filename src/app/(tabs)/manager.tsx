@@ -35,7 +35,7 @@ import { requestChat } from '@/lib/nl-client';
 const SUGGESTIONS = ['今週の予定は？', '次の大会までにやることは？', '明日の予定を教えて'];
 
 /**
- * マネージャー画面（タブの名前は「アリエス」）。AI マネージャーのアリエス（A.R.I.E.S.）と話せる。
+ * マネージャー画面（タブの名前は「アリエス」）。FANaries の AI マネージャー、アリエス（A.R.I.E.S.）と話せる。
  * 上から「これまでの会話」→「マネージャーからの声かけ（予定の約1週間前）」の順に出し、下の入力欄から話しかける。
  */
 export default function ManagerScreen() {
@@ -97,14 +97,14 @@ export default function ManagerScreen() {
           <View style={styles.header}>
             <View style={styles.brand}>
               <Image
-                source={require('@/assets/images/aries-mark.png')}
+                source={require('@/assets/images/fanaries-mark.png')}
                 style={styles.mark}
-                accessibilityLabel="A.R.I.E.S. のロゴ"
+                accessibilityLabel="FANaries のシンボル"
               />
               <View style={styles.flexShrink}>
                 <ThemedText style={styles.title}>アリエス</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  A.R.I.E.S. — Automated Routine &amp; Intelligent Everyday Support
+                  FANaries の AI マネージャー
                 </ThemedText>
               </View>
             </View>
