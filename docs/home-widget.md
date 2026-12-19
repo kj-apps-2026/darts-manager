@@ -9,7 +9,7 @@
   - Android のアダプティブアイコン：`android-icon-foreground/background/monochrome.png` ＝ `05_Android/adaptive_source/*_432.png`（背景色 #F2B49F）
   - Web の小さいアイコン：`favicon.png` ＝ `06_Web_PWA/favicon-48.png`
   - 起動時のロゴ：`fanaries-logo.png` ＝ `01_brand/logo_primary_transparent_1556x330.png`（白い画面の上）
-  - 起動画面（スプラッシュ）とFAN画面の見出し：`splash-icon.png`・`fanaries-mark.png` ＝ `01_brand/mark_primary_256.png`（起動画面の背景は #F2B49F）
+  - 起動画面（スプラッシュ）：`splash-icon.png` ＝ `01_brand/mark_primary_256.png`（起動画面の背景は #F2B49F）
 - アプリ内のボタンなどの強調色（accent）は、明るい画面で Deep Pine、暗い画面で Pink にしています。
 - iOS の `04_iOS`、Android の `05_Android/res` は Xcode・Android Studio 用の形です。
   このアプリは Expo が `app.json` から自動で作るので、そのまま使ってはいません（参考に保管）。

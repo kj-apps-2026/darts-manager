@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { AdSlot } from '@/components/ad-slot';
 import { AddButton } from '@/components/add-button';
 import { EventRow } from '@/components/event-row';
 import { EmptyNote, Screen, SectionTitle } from '@/components/screen';
@@ -64,6 +65,9 @@ export default function TodayScreen() {
           </ThemedView>
         ))
       )}
+
+      {/* 広告枠（TimeTree の日付画面と同じく、いちばん下）。告知は日ごとに入れ替わる */}
+      <AdSlot slot="today-bottom" seed={today.getDate()} />
     </Screen>
   );
 }
