@@ -163,7 +163,7 @@ describe('attention items', () => {
     assert.equal(getAttentionItems(list, new Date(2026, 11, 19, 11, 59))[0].label, '本日締切');
     assert.equal(getAttentionItems(list, new Date(2026, 11, 19, 12, 0))[0].label, '期限超過');
   });
-  it('adds open manager check-ins after deadlines, linking to the アリエス tab', () => {
+  it('adds open manager check-ins after deadlines, linking to the FAN tab', () => {
     const movie = ev({
       id: 'movie',
       title: '横浜で映画',

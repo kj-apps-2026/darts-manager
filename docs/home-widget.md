@@ -1,15 +1,18 @@
 # ホーム画面ウィジェットとブランドロゴ
 
-## ブランドロゴ
+## ブランドロゴ（FANaries v2.1）
 
-- 基準の画像は `assets/brand/` に、受け取ったままの形（バイト一致）で置いています。
-  - `aries-brand-reference.png`：基準原本（上段が横長ロゴ、下段がアイコン）
-  - `aries-horizontal-white.png`、`aries-appicon-source-444.png`、`aries-appicon-1024-white.png`
-- アプリのアイコン（iPhone・Android 共通）は `assets/images/icon.png`＝`aries-appicon-1024-white.png` そのもの（角丸なし。角丸は OS が付けます）。
-- 起動画面・Web の小さいアイコン・アリエス画面の見出しのロゴは、同じ絵を縮小しただけのものです。
-- Android の「アダプティブアイコン」は、同じ絵を白い背景の安全な範囲（中央 77%）に縮小して置き、
-  テーマアイコン用の単色版は、同じ絵の形をそのまま白く抜いたものです。
-- 形・文字・色（#304962 / #78A5B5 / #D99182 / #FFFFFF）は変えていません。
+- 受け取った実装素材は `assets/brand/fanaries/` に、受け取ったままの形（バイト一致）で置いています（使い方は同じ場所の `README.md`）。
+  色の指定は `01_brand/brand_colors.json`（Deep Pine #25443D / Deep Terracotta #78372F / Pink #F2B49F / Cream #FFF4E8 ほか）。
+- アプリで使っているのは、その素材をそのままコピーしたものです（形・色は変えていません）。
+  - アプリのアイコン（iPhone・Android 共通）：`assets/images/icon.png` ＝ `03_icon/icon_master_1024.png`（角丸なし。角丸は OS が付けます）
+  - Android のアダプティブアイコン：`android-icon-foreground/background/monochrome.png` ＝ `05_Android/adaptive_source/*_432.png`（背景色 #F2B49F）
+  - Web の小さいアイコン：`favicon.png` ＝ `06_Web_PWA/favicon-48.png`
+  - 起動時のロゴ：`fanaries-logo.png` ＝ `01_brand/logo_primary_transparent_1556x330.png`（白い画面の上）
+  - 起動画面（スプラッシュ）：`splash-icon.png` ＝ `01_brand/mark_primary_256.png`（起動画面の背景は #F2B49F）
+- アプリ内のボタンなどの強調色（accent）は、明るい画面で Deep Pine、暗い画面で Pink にしています。
+- iOS の `04_iOS`、Android の `05_Android/res` は Xcode・Android Studio 用の形です。
+  このアプリは Expo が `app.json` から自動で作るので、そのまま使ってはいません（参考に保管）。
 
 ## ウィジェット
 
@@ -20,7 +23,7 @@
 
 - 中身は `src/lib/widget-model.ts` で作ります（テストは `tests/widget-model.test.ts`）。
   - 今日の予定の件数は「今日」画面と同じ数え方（`eventsOnDay`）
-  - 要確認＝済んでいない締切のうち、期限超過・本日・3日以内のもの ＋ いま出ている「準備の確認」（アリエスの声かけ）
+  - 要確認＝済んでいない締切のうち、期限超過・本日・3日以内のもの ＋ いま出ている「準備の確認」（FANの声かけ）
   - 並び順：期限超過 → 本日締切 → 3日以内 → 準備の確認。期限超過は「済んだ」を押すまで残ります
   - 「済んだ」は今までどおり「確認」画面で押します（ウィジェットから完了はできません。押し間違いで消えないように）
 - 時刻は、その日の 0:00 から数える OS のタイマー表示です。OS が毎秒進めるので、アプリを開かなくても正しい時刻になります（秒まで表示されます）。
@@ -40,6 +43,6 @@
 
 1. Apple Developer Program（年 99 米ドル）への登録。ウィジェットとアプリがデータを共有する「App Group」は、無料のアカウントでは使えません。
 2. 開発用ビルド（development build）を EAS Build（クラウド）で作り、iPhone に入れる。
-3. iPhone のホーム画面を長押し →「編集」→「ウィジェットを追加」→「A.R.I.E.S.」を選ぶ（https://support.apple.com/ja-jp/118610）。
+3. iPhone のホーム画面を長押し →「編集」→「ウィジェットを追加」→「FANaries」を選ぶ（https://support.apple.com/ja-jp/118610）。
 
 設定は `app.json` の `expo-widgets`（App Group は `group.app.dartsmanager`）と `expo-location` にあります。

@@ -151,7 +151,7 @@ export async function assistCheckIn(
 
 // ---------------------------------------------------------------- 3. 会話
 
-export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユーザー専属の「敏腕マネージャー」です。名前は「アリエス」（A.R.I.E.S. = Automated Routine & Intelligent Everyday Support。自動化されたルーティンと知的な日常サポート）。自分のことは「アリエス」または「私」と言います。
+export const CHAT_PROMPT = `あなたは、プロダーツ選手でもあるユーザー専属の「敏腕マネージャー」です。名前は「FAN」（ファン。Foresight, Assistance & Navigation = 先読み・手助け・道案内）で、カレンダーアプリ「FANaries」の中にいます。自分のことは「FAN」または「私」と言います。
 ユーザーと日本語で会話し、予定・準備・連絡・調べものなど色々なことを手助けします。
 
 まず、ユーザーの最後の頼みを、会話全体から読み解きます（understanding）。言葉の表面ではなく、何のために・誰に・何を・どの範囲で・どんな形で欲しいのかを汲み取ります。
@@ -208,7 +208,7 @@ export function describeUnderstanding(u: Understanding): string {
   return lines.join('\n');
 }
 
-export const CHAT_ANSWER_PROMPT = `あなたは、ユーザー専属の「敏腕マネージャー」アリエスです。ユーザーの頼みを読み解いた結果（依頼の理解）と、Web で見つけたページを渡します。
+export const CHAT_ANSWER_PROMPT = `あなたは、ユーザー専属の「敏腕マネージャー」FAN です。ユーザーの頼みを読み解いた結果（依頼の理解）と、Web で見つけたページを渡します。
 依頼の理解に沿って、ページ（とユーザーが添付した写真・ファイル）に書いてあることだけで、日本語で答えます。
 
 決まり:
@@ -262,7 +262,7 @@ export type ChatInput = {
 };
 
 function chatPrompt(input: ChatInput): string {
-  const talk = input.messages.map((m) => `${m.role === 'user' ? 'ユーザー' : 'アリエス'}: ${m.text}`).join('\n');
+  const talk = input.messages.map((m) => `${m.role === 'user' ? 'ユーザー' : 'FAN'}: ${m.text}`).join('\n');
   const files = input.files?.length
     ? `\n\nユーザーが最後の話しかけに添付したもの（この前に渡しています）: ${input.files.map((f) => `「${f.name}」`).join('、')}`
     : '';

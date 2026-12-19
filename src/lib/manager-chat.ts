@@ -20,7 +20,7 @@ export type ChatMessage = {
   sources?: { title: string; url: string }[];
   /** マネージャーが「予定に入れましょうか」と出した、予定の文（押すと追加画面に入る） */
   eventText?: string;
-  /** アリエスが読み解いた頼み */
+  /** FANが読み解いた頼み */
   understood?: string;
   /** 付けた写真・ファイル（名前と種類だけ。中身は端末に残さない） */
   attachments?: AttachmentInfo[];
@@ -99,7 +99,7 @@ export type ChatReply = {
   sources: { title: string; url: string }[];
   /** 「予定に入れて」と言われたときの予定の文。なければ null */
   eventText: string | null;
-  /** アリエスが読み解いた頼み（文書や質問のとき）。違っていたら本人が言い直せるよう画面に出す */
+  /** FANが読み解いた頼み（文書や質問のとき）。違っていたら本人が言い直せるよう画面に出す */
   understood?: string | null;
 };
 

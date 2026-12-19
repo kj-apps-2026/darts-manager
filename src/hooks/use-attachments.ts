@@ -1,5 +1,5 @@
 /**
- * アリエスへの話しかけに付ける写真・ファイルを選ぶ（＋ボタンのメニューから使う）。
+ * FANへの話しかけに付ける写真・ファイルを選ぶ（＋ボタンのメニューから使う）。
  * どれも Expo Go に入っている部品（expo-image-picker / expo-document-picker / expo-file-system）なので、開発用ビルドはいらない。
  */
 import * as DocumentPicker from 'expo-document-picker';

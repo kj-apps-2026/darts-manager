@@ -1,5 +1,5 @@
 /**
- * アリエスの入力欄。Claude アプリと同じつくりと働き：
+ * FANの入力欄。Claude アプリと同じつくりと働き：
  * - 角丸の箱の中に、上から「添付した写真・ファイル」「文字」、下の段に左の＋と右のマイク・送信ボタン
  * - ＋を押すと下からメニューが出て、カメラ・写真・ファイルを付けられる（予定の追加もここから）
  * - マイクを押すと録音が始まり、✓で文字にして入力欄に入れる（✕でやめる）
@@ -90,12 +90,12 @@ export function ChatComposer({
           ref={input}
           value={text}
           onChangeText={setText}
-          placeholder="アリエスに話しかける"
+          placeholder="FANに話しかける"
           placeholderTextColor={theme.textSecondary}
           style={[styles.input, { color: theme.text }]}
           maxLength={MAX_CHAT_TEXT}
           multiline
-          accessibilityLabel="アリエスに話しかける"
+          accessibilityLabel="FANに話しかける"
         />
       )}
 
@@ -239,7 +239,7 @@ function AttachMenu({
           <ThemedText>予定を追加</ThemedText>
         </Pressable>
         <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-          写真・PDF・テキストのファイルを、アリエスが読んで答えます
+          写真・PDF・テキストのファイルを、FANが読んで答えます
         </ThemedText>
       </View>
     </Modal>
