@@ -4,6 +4,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { LEGAL_VERSION, needsConsent } from '@/lib/legal';
 
 const STORAGE_KEY = 'aries.legal.acceptedVersion';
+/** 同意した日時（ISO 形式）。どの版にいつ同意したかを記録しておく */
+const ACCEPTED_AT_KEY = 'aries.legal.acceptedAt';
+/**
+ * 同意画面で選んだ年齢の区分。18歳未満は Gemini API の規約で使えないため、
+ * AI の機能を年齢で切り替えるときにここを見る。
+ */
+export const AGE_GROUP_KEY = 'fanaries.ageGroup';
+
+export type AgeGroup = 'adult' | 'minor';
 
 /**
  * 利用規約・プライバシーポリシーへの同意を端末に覚えておく。
@@ -20,9 +29,13 @@ export function useLegalConsent() {
       .finally(() => setLoaded(true));
   }, []);
 
-  const accept = useCallback(() => {
+  const accept = useCallback((ageGroup: AgeGroup) => {
     setAccepted(LEGAL_VERSION);
-    AsyncStorage.setItem(STORAGE_KEY, LEGAL_VERSION).catch((e) =>
+    AsyncStorage.multiSet([
+      [STORAGE_KEY, LEGAL_VERSION],
+      [ACCEPTED_AT_KEY, new Date().toISOString()],
+      [AGE_GROUP_KEY, ageGroup],
+    ]).catch((e) =>
       console.warn('同意の保存に失敗しました', e),
     );
   }, []);
