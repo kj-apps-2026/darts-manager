@@ -30,7 +30,18 @@ export default function TodayScreen() {
       tab="index"
       title="今日"
       subtitle={formatDayLabel(today)}
-      overlay={<AddButton date={toDateKey(today)} />}>
+      overlay={<AddButton date={toDateKey(today)} />}
+      action={
+        <Pressable
+          onPress={() => router.push('/account')}
+          accessibilityRole="button"
+          accessibilityLabel="アカウントと設定"
+          hitSlop={8}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.settings}>
+            設定
+          </ThemedText>
+        </Pressable>
+      }>
       {review.total > 0 && (
         <Pressable onPress={() => router.navigate('/review')}>
             <ThemedView type="backgroundSelected" style={styles.notice}>
@@ -71,4 +82,5 @@ export default function TodayScreen() {
 const styles = StyleSheet.create({
   notice: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.half },
   day: { gap: Spacing.two, marginBottom: Spacing.two },
+  settings: { paddingBottom: Spacing.one },
 });

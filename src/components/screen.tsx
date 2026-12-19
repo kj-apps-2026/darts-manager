@@ -18,12 +18,15 @@ export function Screen({
   subtitle,
   children,
   overlay,
+  action,
 }: {
   tab: TabName;
   title: string;
   subtitle?: string;
   children: ReactNode;
   overlay?: ReactNode;
+  /** 見出しの右上に置くボタンなど */
+  action?: ReactNode;
 }) {
   return (
     <ThemedView style={styles.container}>
@@ -31,12 +34,15 @@ export function Screen({
       <SafeAreaView style={styles.safe} edges={['top']}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.header}>
-            {subtitle && (
-              <ThemedText type="small" themeColor="textSecondary">
-                {subtitle}
-              </ThemedText>
-            )}
-            <ThemedText style={styles.title}>{title}</ThemedText>
+            <View style={styles.headerText}>
+              {subtitle && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {subtitle}
+                </ThemedText>
+              )}
+              <ThemedText style={styles.title}>{title}</ThemedText>
+            </View>
+            {action}
           </View>
           {children}
         </ScrollView>
@@ -72,7 +78,8 @@ const styles = StyleSheet.create({
     paddingBottom: BottomTabInset + Spacing.six + Spacing.five,
     gap: Spacing.two,
   },
-  header: { marginBottom: Spacing.two },
+  header: { marginBottom: Spacing.two, flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
+  headerText: { flex: 1 },
   title: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
   section: { marginTop: Spacing.three },
   empty: { paddingVertical: Spacing.two },
