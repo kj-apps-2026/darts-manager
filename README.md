@@ -4,7 +4,7 @@
 
 Foresight, Assistance & Navigation / Automated Routine & Intelligent Everyday Support
 
-AI マネージャーの名前は「アリエス」です。
+AI マネージャーの名前は「FAN」（ファン）です。
 
 プロダーツ選手のための、カレンダーに特化したスケジュール管理アプリです。
 大会・店舗出演・練習・移動といったダーツの予定と、仕事・プライベート・遊び・催事などの毎日の予定を一つの予定表で管理し、

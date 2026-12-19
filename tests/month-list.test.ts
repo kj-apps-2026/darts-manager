@@ -47,7 +47,7 @@ describe('buildMonthList', () => {
 });
 
 describe('neighborTab', () => {
-  it('moves along 今日 → 予定表 → 確認 → アリエス and stops at the ends', () => {
+  it('moves along 今日 → 予定表 → 確認 → FAN and stops at the ends', () => {
     assert.equal(neighborTab('index', 1), 'calendar');
     assert.equal(neighborTab('review', 1), 'manager');
     assert.equal(neighborTab('manager', 1), null);

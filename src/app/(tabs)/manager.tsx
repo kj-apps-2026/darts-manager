@@ -35,7 +35,7 @@ import { requestChat } from '@/lib/nl-client';
 const SUGGESTIONS = ['今週の予定は？', '次の大会までにやることは？', '明日の予定を教えて'];
 
 /**
- * マネージャー画面（タブの名前は「アリエス」）。FANaries の AI マネージャー、アリエス（A.R.I.E.S.）と話せる。
+ * マネージャー画面（タブの名前は「FAN」）。FANaries の AI マネージャー、FAN と話せる。
  * 上から「これまでの会話」→「マネージャーからの声かけ（予定の約1週間前）」の順に出し、下の入力欄から話しかける。
  */
 export default function ManagerScreen() {
@@ -102,7 +102,7 @@ export default function ManagerScreen() {
                 accessibilityLabel="FANaries のシンボル"
               />
               <View style={styles.flexShrink}>
-                <ThemedText style={styles.title}>アリエス</ThemedText>
+                <ThemedText style={styles.title}>FAN</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
                   FANaries の AI マネージャー
                 </ThemedText>
@@ -120,7 +120,7 @@ export default function ManagerScreen() {
           <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Bubble
               role="manager"
-              text="アリエスです。あなたのマネージャーとして、お手伝いします。予定のこと、調べもの、連絡の文面づくりなど、なんでも話しかけてください。大事な予定の前には、こちらから声をかけます。"
+              text="FAN です。あなたのマネージャーとして、お手伝いします。予定のこと、調べもの、連絡の文面づくりなど、なんでも話しかけてください。大事な予定の前には、こちらから声をかけます。"
             />
             {messages.length === 0 && (
               <View style={styles.suggestions}>
@@ -148,7 +148,7 @@ export default function ManagerScreen() {
 
             {checkIns.length > 0 && (
               <ThemedText type="smallBold" themeColor="textSecondary" style={styles.section}>
-                アリエスからの声かけ（{checkIns.length}）
+                FANからの声かけ（{checkIns.length}）
               </ThemedText>
             )}
             {checkIns.map((e) => (
@@ -164,12 +164,12 @@ export default function ManagerScreen() {
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="アリエスに話しかける"
+              placeholder="FANに話しかける"
               placeholderTextColor={theme.textSecondary}
               style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}
               maxLength={MAX_CHAT_TEXT}
               multiline
-              accessibilityLabel="アリエスに話しかける"
+              accessibilityLabel="FANに話しかける"
             />
             <Pressable
               onPress={() => send(text)}

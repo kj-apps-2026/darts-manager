@@ -30,7 +30,7 @@ export default function AppTabs() {
             <TabButton>確認</TabButton>
           </TabTrigger>
           <TabTrigger name="manager" href="/manager" asChild>
-            <TabButton>アリエス</TabButton>
+            <TabButton>FAN</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>

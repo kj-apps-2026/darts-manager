@@ -35,7 +35,7 @@ function setEnter(tab: TabName, from: 1 | -1) {
 
 /**
  * タブの画面全体を包み、左右にはらうと隣のタブへ移す枠。
- * 左へはらうと右隣（今日 → 予定表 → 確認 → アリエス）、右へはらうと左隣へ。
+ * 左へはらうと右隣（今日 → 予定表 → 確認 → FAN）、右へはらうと左隣へ。
  * 縦の動きが先なら反応しないので、上下のスクロールやタップはそのまま使える。
  */
 export function TabSwipe({ tab, children }: { tab: TabName; children: ReactNode }) {
