@@ -58,7 +58,7 @@ export default function AccountScreen() {
         </Pressable>
         <Pressable onPress={() => router.push('/legal/operator')} accessibilityRole="link">
           <ThemedView type="backgroundElement" style={styles.row}>
-            <ThemedText type="small">運営者情報</ThemedText>
+            <ThemedText type="small">運営者情報・特定商取引法に基づく表記</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">›</ThemedText>
           </ThemedView>
         </Pressable>
