@@ -32,7 +32,10 @@ export function ConsentGate() {
             登録しなくても、すぐに使い始められます。はじめに、利用規約とプライバシーポリシーをご確認ください。
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            FANaries は、予定や FAN との会話から関心を分析し、おすすめや広告に使うことがあります。くわしくはプライバシーポリシーの「7.」をご覧ください。
+            FANaries は、予定や FAN との会話から関心を分析し、おすすめや広告に使うことがあります。くわしくはプライバシーポリシーの「8.」をご覧ください。
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            「同意して始める」を押すと、FAN などの機能のために、海外（米国・スイス）の事業者へ情報を送ることにも同意したことになります（プライバシーポリシーの「10.」）。
           </ThemedText>
 
           {[TERMS, PRIVACY].map((doc) => (
