@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdSlot } from '@/components/ad-slot';
 import { AddButton } from '@/components/add-button';
 import { EventRow } from '@/components/event-row';
 import { MONTH_HEADER_HEIGHT, MonthBlock, WEEK_ROW_HEIGHT } from '@/components/month-calendar';
@@ -108,6 +109,9 @@ export default function CalendarScreen() {
               </ThemedText>
             </Pressable>
           </View>
+
+          {/* 広告枠（TimeTree と同じく、月の見出しのすぐ下）。× で閉じられる */}
+          <AdSlot slot="calendar-top" seed={today.getDate() + 1} />
 
           <View style={[styles.weekdays, { borderBottomColor: theme.border }]}>
             {weekdayLabels().map((label, i) => (
