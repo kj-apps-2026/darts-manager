@@ -31,6 +31,9 @@ export function ConsentGate() {
           <ThemedText type="small" themeColor="textSecondary">
             登録しなくても、すぐに使い始められます。はじめに、利用規約とプライバシーポリシーをご確認ください。
           </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            FANaries は、予定や FAN との会話から関心を分析し、おすすめや広告に使うことがあります。くわしくはプライバシーポリシーの「7.」をご覧ください。
+          </ThemedText>
 
           {[TERMS, PRIVACY].map((doc) => (
             <View key={doc.id} style={styles.docBlock}>
