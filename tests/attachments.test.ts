@@ -102,9 +102,18 @@ describe('音声入力', () => {
     let got: unknown;
     const text = await transcribe({ mimeType: 'audio/wav', data: 'UklGRg==' }, {
       ask: (async (_s: string, _u: string, _schema: unknown, _j: unknown, files: unknown) => ((got = files), { text: ' 明日10時から練習 ' })) as never,
+      audience: 'adult',
     });
     assert.equal(text, '明日10時から練習');
     assert.deepEqual(got, [{ name: '音声', mimeType: 'audio/wav', data: 'UklGRg==' }]);
+  });
+  it('18歳未満（や年齢がわからないとき）は Gemini に送らない', async () => {
+    let called = false;
+    const ask = (async () => ((called = true), { text: 'x' })) as never;
+    for (const audience of ['minor', undefined] as const) {
+      await assert.rejects(transcribe({ mimeType: 'audio/wav', data: 'UklGRg==' }, { ask, audience }), /18歳未満/);
+    }
+    assert.equal(called, false);
   });
   it('入力欄の文につなげる', () => {
     assert.equal(appendTranscript('', '明日'), '明日');

@@ -6,7 +6,7 @@
  * 【 】は決まったら埋める項目。
  */
 
-export const LEGAL_VERSION = '2026-12-20-draft9';
+export const LEGAL_VERSION = '2026-12-20-draft10';
 
 export type LegalDocId = 'terms' | 'privacy' | 'operator';
 
@@ -30,6 +30,12 @@ export function needsConsent(acceptedVersion: string | null | undefined): boolea
 export const OPERATOR_NAME = 'ビーンズ';
 export const CONTACT_EMAIL = 'cargo2017@yahoo.co.jp';
 export const CONTACT_PHONE = '050-3155-1529';
+
+/**
+ * アカウントと情報の削除を申請する Web ページ（Google Play が求める）。中身は docs/account-deletion/index.html。
+ * GitHub Pages（ギットハブ・ページズ）で公開する。
+ */
+export const ACCOUNT_DELETION_URL = 'https://kj-apps-2026.github.io/darts-manager/account-deletion/';
 
 const CONTACT = `お問い合わせ：${OPERATOR_NAME}（FANaries 運営者）　メール：${CONTACT_EMAIL}　電話：${CONTACT_PHONE}`;
 
@@ -298,7 +304,7 @@ export const PRIVACY: LegalDoc = {
       heading: '10. 外部サービスへの委託と、外国にある事業者への提供',
       body: [
         '本サービスは、次の外部サービスに、機能に必要な範囲で利用者情報の取り扱いを委託します。',
-        '・AI の事業者：2. の FAN の機能と 8. の分析。現在は Google（米国。Gemini API）です【公開前に、AI の事業者と、送った内容が AI の学習に使われない契約（有料の利用枠など）に決めて、ここに記入します】',
+        '・AI の事業者：2. の FAN の機能と 8. の分析。現在は Anthropic（米国。Claude API）と Google（米国。Gemini API）です。18歳未満の利用者の内容は Anthropic だけに送り、Google には送りません。音声の文字起こしは Google を使います（18歳未満の方は使えません）【公開前に、AI の事業者と、送った内容が AI の学習に使われない契約（有料の利用枠など）に決めて、ここに記入します】',
         '・Tavily（米国）：FAN が Web で調べるときの検索。調べる言葉だけを送ります',
         '・各 Web サイト：FAN が調べるときに、運営者のサーバーが公開されているページを読み込みます。利用者の情報は送りません',
         '・Open-Meteo（スイス）：天気の取得。おおまかな位置を送ります',
@@ -336,7 +342,7 @@ export const PRIVACY: LegalDoc = {
       body: [
         '端末の中の情報は、アプリの中で予定を消すか、アプリを削除すると消えます。',
         'サーバーの情報は、利用目的に必要な間だけ保存し、必要がなくなったら消去します。アカウント画面の「退会」を行うと、サーバーの予定・締切・会話・関心の分類を、遅滞なく削除します（削除後は元に戻せません）。ただし、法令で保存が必要な情報、不正利用の防止や紛争への対応に必要な記録は、必要な期間保存することがあります。バックアップに残った情報は、一定の期間のうちに消去します。',
-        'アプリを削除した後でも、【退会・削除の申請ページの URL】またはお問い合わせ先から、アカウントと情報の削除を申請できます。',
+        `アプリを削除した後でも、退会・削除の申請ページ（${ACCOUNT_DELETION_URL}）またはお問い合わせ先から、アカウントと情報の削除を申請できます。`,
       ],
     },
     {

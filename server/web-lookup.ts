@@ -10,7 +10,7 @@
 import { z } from 'zod';
 
 import { buildQuery, type FoundItem, keepVerified, type WebLookup } from '../src/lib/web-lookup.ts';
-import { generateJson } from './llm.ts';
+import { type Audience, generateJson } from './llm.ts';
 import { searchWeb, type SearchPage } from './search.ts';
 
 export const LOOKUP_PROMPT = `あなたはカレンダーアプリの手伝いです。ユーザーの予定について Web で見つけたページを読み、
@@ -73,7 +73,7 @@ export function buildLookupPrompt(
   return `${head.join('\n')}\n\n見つけたページ:\n\n${body}`;
 }
 
-type Deps = { search?: typeof searchWeb; ask?: typeof generateJson };
+type Deps = { search?: typeof searchWeb; ask?: typeof generateJson; audience?: Audience };
 
 export async function lookupOnWeb(
   event: { title: string; date: string | null; location: string | null },
@@ -87,7 +87,7 @@ export async function lookupOnWeb(
   if (pages.length === 0) return { items: [], sources, note: 'Web で見つかりませんでした' };
 
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const found = await ask(LOOKUP_PROMPT, buildLookupPrompt(event, pages, today), ItemsSchema);
+  const found = await ask(LOOKUP_PROMPT, buildLookupPrompt(event, pages, today), ItemsSchema, [], { tier: 'light', audience: deps.audience });
   const items: FoundItem[] = found.items.flatMap((it) => {
     const page = pages[it.source - 1];
     if (!page) return [];

@@ -3,6 +3,7 @@
  * - 角丸の箱の中に、上から「添付した写真・ファイル」「文字」、下の段に左の＋と右のマイク・送信ボタン
  * - ＋を押すと下からメニューが出て、カメラ・写真・ファイルを付けられる（予定の追加もここから）
  * - マイクを押すと録音が始まり、✓で文字にして入力欄に入れる（✕でやめる）
+ *   文字にするのは Gemini なので、18歳未満の利用者にはマイクを出さない（Gemini の規約のため。キーボードの音声入力は使える）
  */
 import { Image } from 'expo-image';
 import { useCallback, useRef, useState } from 'react';
@@ -11,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
 import { type PendingAttachment, useAttachments } from '@/hooks/use-attachments';
+import { usePrivacySettings } from '@/hooks/use-privacy-settings';
 import { useTheme } from '@/hooks/use-theme';
 import { useVoiceInput } from '@/hooks/use-voice-input';
 import { type AttachmentPayload, appendTranscript, formatDuration } from '@/lib/attachments';
@@ -40,6 +42,8 @@ export function ChatComposer({
   const [menu, setMenu] = useState(false);
   const input = useRef<TextInputInstance>(null);
   const attach = useAttachments();
+  const { loaded: settingsLoaded, isMinor } = usePrivacySettings();
+  const voiceAllowed = settingsLoaded && !isMinor;
   const voice = useVoiceInput(useCallback((t: string) => setText((cur) => appendTranscript(cur, t).slice(0, MAX_CHAT_TEXT)), []));
 
   const recording = voice.status === 'recording';
@@ -122,9 +126,11 @@ export function ChatComposer({
             </>
           ) : (
             <>
-              <RoundButton label="声で入力する" onPress={voice.start} disabled={transcribing || sending} color="transparent">
-                <Icon name={{ ios: 'mic', android: 'mic', web: 'mic' }} fallback="🎤" color={theme.textSecondary} size={20} />
-              </RoundButton>
+              {voiceAllowed && (
+                <RoundButton label="声で入力する" onPress={voice.start} disabled={transcribing || sending} color="transparent">
+                  <Icon name={{ ios: 'mic', android: 'mic', web: 'mic' }} fallback="🎤" color={theme.textSecondary} size={20} />
+                </RoundButton>
+              )}
               <RoundButton label="送る" onPress={send} disabled={!canSend} color={canSend ? theme.accent : theme.backgroundSelected}>
                 <Icon
                   name={{ ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' }}

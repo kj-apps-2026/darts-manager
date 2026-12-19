@@ -13,12 +13,15 @@
  *   POST /chat      { "messages": [...], "events": "予定の一覧", "now": "...", "files": [{ name, mimeType, data(Base64) }] }
  *                   → マネージャーの返事（files は写真・PDF・テキスト。なくてもよい）
  *   POST /transcribe { "audio": { "mimeType": "audio/wav", "data": "Base64" } } → { "text": "文字にした声" }
+ *
+ * どの API にも "audience": "adult" | "minor"（同意画面で選んだ年齢の区分）を付ける。
+ * ないときは 18歳未満として扱い、Claude と子ども向けの決まりを使う（server/llm.ts）。
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 import { AttachmentError, readAttachments, readAudio } from '../src/lib/attachments.ts';
 import { MAX_TEXT_LENGTH } from '../src/lib/nl-event.ts';
-import { parseEventText, ParseError, PROVIDER, ProviderError } from './llm.ts';
+import { claudeModel, parseEventText, ParseError, PROVIDER, ProviderError, readAudience } from './llm.ts';
 import { assistCheckIn, chatWithManager, type CheckInEvent, judgeCheckIn } from './manager.ts';
 import { transcribe } from './transcribe.ts';
 import { lookupOnWeb } from './web-lookup.ts';
@@ -115,19 +118,19 @@ const server = createServer(async (req, res) => {
       const body = (await readJson(req, LARGE_BODY)) as Record<string, unknown>;
       const audio = readAudio(body.audio);
       const started = Date.now();
-      const text = await transcribe(audio);
+      const text = await transcribe(audio, { audience: readAudience(body.audience) });
       console.log(`[transcribe] ${Date.now() - started}ms → ${JSON.stringify(text.slice(0, 80))}`);
       return send(res, 200, { text });
     }
 
     if (req.url === '/lookup') {
-      const body = (await readJson(req)) as { title?: unknown; date?: unknown; location?: unknown };
+      const body = (await readJson(req)) as { title?: unknown; date?: unknown; location?: unknown; audience?: unknown };
       const title = typeof body.title === 'string' ? body.title.trim().slice(0, 200) : '';
       if (!title) return send(res, 400, { error: '予定の名前を入れてください' });
       const date = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
       const location = typeof body.location === 'string' ? body.location.trim().slice(0, 200) || null : null;
       const started = Date.now();
-      const result = await lookupOnWeb({ title, date, location }, new Date());
+      const result = await lookupOnWeb({ title, date, location }, new Date(), { audience: readAudience(body.audience) });
       console.log(`[lookup] ${Date.now() - started}ms ${JSON.stringify(title)} → ${result.items.length}件`);
       return send(res, 200, result);
     }
@@ -135,6 +138,7 @@ const server = createServer(async (req, res) => {
     if (req.url === '/check-in' || req.url === '/assist' || req.url === '/chat') {
       const body = (await readJson(req, req.url === '/chat' ? LARGE_BODY : SMALL_BODY)) as Record<string, unknown>;
       const now = localNow(body.now);
+      const audience = readAudience(body.audience);
       const started = Date.now();
       if (req.url === '/chat') {
         const messages = readMessages(body.messages);
@@ -143,7 +147,7 @@ const server = createServer(async (req, res) => {
         }
         const events = str(body.events, 20_000) ?? '（予定はありません）';
         const files = readAttachments(body.files);
-        const reply = await chatWithManager({ messages, events, now, files });
+        const reply = await chatWithManager({ messages, events, now, files }, { audience });
         const attached = files.length ? `（添付${files.length}件）` : '';
         console.log(`[chat] ${Date.now() - started}ms ${JSON.stringify(messages[messages.length - 1].text)}${attached} → ${JSON.stringify(reply.reply.slice(0, 80))}`);
         return send(res, 200, reply);
@@ -151,19 +155,19 @@ const server = createServer(async (req, res) => {
       const event = readCheckInEvent(body.event);
       if (!event) return send(res, 400, { error: '予定の内容が正しくありません' });
       if (req.url === '/check-in') {
-        const result = await judgeCheckIn(event, now);
+        const result = await judgeCheckIn(event, now, { audience });
         console.log(`[check-in] ${Date.now() - started}ms ${JSON.stringify(event.title)} → ${result.needed ? result.question : '声かけなし'}`);
         return send(res, 200, result);
       }
       const question = str(body.question, 500);
       const searchQuery = str(body.searchQuery, 200);
       if (!question || !searchQuery) return send(res, 400, { error: '声かけか検索語がありません' });
-      const result = await assistCheckIn({ event, question, searchQuery }, now);
+      const result = await assistCheckIn({ event, question, searchQuery }, now, { audience });
       console.log(`[assist] ${Date.now() - started}ms ${JSON.stringify(searchQuery)} → ${result.options.length}件`);
       return send(res, 200, result);
     }
 
-    const body = (await readJson(req)) as { text?: unknown; now?: unknown; timeZone?: unknown };
+    const body = (await readJson(req)) as { text?: unknown; now?: unknown; timeZone?: unknown; audience?: unknown };
     const text = typeof body.text === 'string' ? body.text.trim() : '';
     if (!text) return send(res, 400, { error: '文を入れてください' });
     if (text.length > MAX_TEXT_LENGTH) return send(res, 400, { error: `${MAX_TEXT_LENGTH}文字以内にしてください` });
@@ -171,13 +175,16 @@ const server = createServer(async (req, res) => {
     const timeZone = typeof body.timeZone === 'string' && isTimeZone(body.timeZone) ? body.timeZone : 'Asia/Tokyo';
 
     const started = Date.now();
-    const event = await parseEventText(text, now, timeZone);
+    const event = await parseEventText(text, now, timeZone, readAudience(body.audience));
     console.log(`[parse] ${Date.now() - started}ms ${JSON.stringify(text)} → ${JSON.stringify(event)}`);
     return send(res, 200, event);
   } catch (error) {
     if (error instanceof ParseError || error instanceof AttachmentError) return send(res, 422, { error: error.message });
     if (error instanceof ProviderError) {
       console.error(`[${req.url?.slice(1)}] ${error.message}${error.status === 500 ? '（server/.env を確認してください）' : ''}`);
+      if (error.status === 403 || (error.status === 503 && error.message.includes('18歳未満'))) {
+        return send(res, error.status, { error: error.status === 403 ? error.message : '18歳未満の方の AI 機能は、まだ準備中です' });
+      }
       if (error.status === 429) return send(res, 429, { error: `${error.message}。少し待ってください` });
       if (error.status === 500 && req.url === '/transcribe' && error.message.includes('GEMINI')) {
         return send(res, 500, { error: '音声入力には、PC の server/.env に Gemini のキー（GEMINI_API_KEY）が必要です' });
@@ -198,8 +205,15 @@ const keyName = PROVIDER === 'claude' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY';
 if (!process.env[keyName]) {
   console.warn(`${keyName} がありません。server/.env.example を .env にコピーしてキーを入れてください`);
 }
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.warn('ANTHROPIC_API_KEY がありません。18歳未満の利用者の AI 機能（必ず Claude を使う）は動きません');
+}
 if (!process.env.TAVILY_API_KEY) {
   console.warn('TAVILY_API_KEY がありません。「Webで調べる」を使うときは server/.env に入れてください');
 }
 // 0.0.0.0 = 同じ Wi-Fi の iPhone からもつながるようにする
-server.listen(PORT, '0.0.0.0', () => console.log(`予定の読み取りサーバー: http://0.0.0.0:${PORT}（AI: ${PROVIDER}）`));
+server.listen(PORT, '0.0.0.0', () => console.log(
+    `予定の読み取りサーバー: http://0.0.0.0:${PORT}（AI: ${PROVIDER}` +
+      (PROVIDER === 'claude' ? `／軽い仕事 ${claudeModel('light')}・会話 ${claudeModel('smart')}` : '') +
+      '。18歳未満は Claude）',
+  ));
