@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { z } from 'zod';
 
+import { type AttachmentPayload, isImageType, isTextType } from '../src/lib/attachments.ts';
 import { buildUserPrompt, type ParsedEvent, SYSTEM_PROMPT } from '../src/lib/nl-event.ts';
 import { ParsedEventSchema, ParseError, ProviderError } from './schema.ts';
 
@@ -16,7 +17,28 @@ export async function parseWithClaude(text: string, now: Date, timeZone: string)
 }
 
 /** 指示（system）と入力（user）を渡し、schema の形の JSON を返させる */
-export async function jsonWithClaude<T>(system: string, user: string, schema: z.ZodType<T>): Promise<T> {
+/** 添付を Claude に渡す形（写真は image、PDF は document、テキストは文字のまま）にする */
+function attachmentBlocks(files: AttachmentPayload[]): Anthropic.Beta.BetaContentBlockParam[] {
+  return files.map((f): Anthropic.Beta.BetaContentBlockParam => {
+    if (isImageType(f.mimeType)) {
+      return {
+        type: 'image',
+        source: { type: 'base64', media_type: f.mimeType as 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp', data: f.data },
+      };
+    }
+    if (isTextType(f.mimeType)) {
+      return { type: 'text', text: `添付ファイル「${f.name}」:\n${Buffer.from(f.data, 'base64').toString('utf8')}` };
+    }
+    return { type: 'document', title: f.name, source: { type: 'base64', media_type: 'application/pdf', data: f.data } };
+  });
+}
+
+export async function jsonWithClaude<T>(
+  system: string,
+  user: string,
+  schema: z.ZodType<T>,
+  files: AttachmentPayload[] = [],
+): Promise<T> {
   if (!process.env.ANTHROPIC_API_KEY) throw new ProviderError('ANTHROPIC_API_KEY がありません', 500);
   client ??= new Anthropic();
   const model = process.env.LLM_MODEL || 'claude-haiku-5-5';
@@ -30,7 +52,9 @@ export async function jsonWithClaude<T>(system: string, user: string, schema: z.
       // 簡単な読み取りなので、考える量は少なめにして速く返す
       output_config: { effort: 'low', format: betaZodOutputFormat(schema) },
       system,
-      messages: [{ role: 'user', content: user }],
+      messages: [
+        { role: 'user', content: files.length ? [...attachmentBlocks(files), { type: 'text', text: user }] : user },
+      ],
     });
     if (response.stop_reason === 'refusal') throw new ParseError('この文は読み取れませんでした');
     if (response.stop_reason === 'max_tokens') throw new ParseError('文が長すぎて読み取れませんでした');
