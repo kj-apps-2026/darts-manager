@@ -1,5 +1,5 @@
 /**
- * A.R.I.E.S. のホーム画面ウィジェット（iPhone の小・中サイズ）。
+ * FANaries のホーム画面ウィジェット（iPhone の小・中サイズ）。
  *
  * 'widget' と書いた関数は、アプリとは別の小さな実行環境（ウィジェット拡張）で動く。
  * そのため、この関数の外にある定数や関数は使えない（色や文言はすべて関数の中に置く）。
@@ -30,11 +30,11 @@ import type { WidgetProps } from '@/lib/widget-model';
 
 const AriesWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   'widget';
-  // ブランド色（01_BRAND_SPEC）と、天気の背景（brand_tokens.json の参照値）
-  const INK = '#304962';
-  const MUTED = '#526777';
-  const CORAL = '#D99182';
-  const SOFT_BLUE = '#78A5B5';
+  // ブランド色（assets/brand/fanaries/01_brand/brand_colors.json）と、天気の背景（brand_tokens.json の参照値）
+  const INK = '#25443D'; // Deep Pine
+  const MUTED = '#52665D'; // Muted
+  const CORAL = '#78372F'; // Deep Terracotta（急ぎ・ブランドの印）
+  const SOFT_BLUE = '#F2B49F'; // Pink（落ち着いた印）
   const SKY: Record<string, [string, string]> = {
     clear: ['#F5FBFE', '#F9E7BD'],
     partlyCloudy: ['#F6FBFE', '#CCE6F4'],
@@ -265,7 +265,7 @@ const AriesWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
             </HStack>
             <HStack spacing={3}>
               <Text modifiers={[font({ size: 9 }), foregroundStyle(CORAL)]}>✦</Text>
-              <Text modifiers={[font({ size: 9, weight: 'bold' }), foregroundStyle(INK)]}>A.R.I.E.S.</Text>
+              <Text modifiers={[font({ size: 9, weight: 'bold' }), foregroundStyle(INK)]}>FANaries</Text>
               {weather && weather.status === 'available' ? (
                 <Text modifiers={[font({ size: 7 }), foregroundStyle(MUTED)]}>天気 Open-Meteo</Text>
               ) : null}

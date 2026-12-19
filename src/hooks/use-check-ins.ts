@@ -77,7 +77,7 @@ export function useCheckIns(
         body: n.body,
         data: { eventId: n.eventId, kind: 'check-in' },
       }));
-      replaceScheduled((id) => id.startsWith(CHECK_IN_PREFIX), items, { id: 'check-ins', name: 'アリエスからの声かけ' }).catch(
+      replaceScheduled((id) => id.startsWith(CHECK_IN_PREFIX), items, { id: 'check-ins', name: 'FANからの声かけ' }).catch(
         (e) => console.warn('声かけのお知らせを予約できませんでした', e),
       );
     }, 1000);
