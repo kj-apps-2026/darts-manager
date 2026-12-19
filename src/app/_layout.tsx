@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ConsentGate } from '@/components/consent-gate';
 import { LaunchLogo } from '@/components/launch-logo';
 import { useCheckIns } from '@/hooks/use-check-ins';
 import { useDeadlineReminders } from '@/hooks/use-deadline-reminders';
@@ -40,7 +41,10 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="event/new" options={{ presentation: 'modal', title: '予定を追加' }} />
             <Stack.Screen name="event/[id]" options={{ presentation: 'modal', title: '予定' }} />
+            <Stack.Screen name="account" options={{ title: 'アカウントと設定' }} />
+            <Stack.Screen name="legal/[doc]" options={{ title: '' }} />
           </Stack>
+          <ConsentGate />
           <LaunchLogoWhenLoading />
         </EventStoreProvider>
       </ThemeProvider>
